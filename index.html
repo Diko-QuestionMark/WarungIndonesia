@@ -352,10 +352,15 @@
     </div>
   </div>
 
-  <!-- END OF DAY RECAP MODAL -->
-  <div id="modal-recap" class="hidden absolute inset-0 z-50 flex items-center justify-center p-4 bg-[#1c0e05]/75 backdrop-blur-sm">
-    <div class="cream-card rounded-3xl max-w-md w-full p-5 sm:p-6 text-center">
-      <img data-asset="ui.moon" alt="" class="w-12 h-12 ui-icon mx-auto mb-1" />
+  <!-- RUANG ISTIRAHAT (END OF DAY SCENE) -->
+  <div id="modal-recap" class="hidden absolute inset-0 z-50 flex items-center justify-end p-6 sm:p-10 bg-cover bg-center" style="background-image: linear-gradient(to right, rgba(28,14,5,0.22), rgba(28,14,5,0.68)), url('assets/rest_room.jpg');">
+    <div class="absolute top-4 left-4 sm:top-6 sm:left-6 wood-panel px-4 py-2 rounded-2xl text-[#fff8ec] flex items-center gap-2 shadow-lg">
+      <img data-asset="ui.moon" alt="" class="w-5 h-5 ui-icon" />
+      <span class="text-xs sm:text-sm font-black tracking-wide">Ruang Istirahat — Malam Hari</span>
+    </div>
+
+    <div class="cream-card rounded-3xl max-w-md w-full p-5 sm:p-6 text-center shadow-2xl">
+      <img data-asset="ui.moon" alt="" class="w-10 h-10 ui-icon mx-auto mb-1" />
       <h2 id="recap-title" class="text-2xl font-black text-[#4a2610]">Tutup Warung — Hari 1</h2>
       <p id="recap-subtitle" class="text-xs font-bold text-[#7c4d2b] mb-4">Alhamdulillah, hari yang hangat dan ramai!</p>
 
@@ -387,7 +392,7 @@
           📦 Kulakan Dulu
         </button>
         <button id="btn-next-day" type="button" class="flex-1 bg-[#3c8c5c] hover:bg-[#46a16a] text-white font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#1e4d31] transition">
-          ☀️ Lanjut Hari <span id="recap-next-num">2</span>
+          🛏️ Tidur &amp; Hari <span id="recap-next-num">2</span>
         </button>
       </div>
     </div>
