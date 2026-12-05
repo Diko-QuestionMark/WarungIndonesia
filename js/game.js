@@ -1,0 +1,1127 @@
+  // ============================================================
+  // 3. GAME STATE & PERSISTENCE
+  // ============================================================
+  const SAVE_KEY = "warung_pojok_save_v1";
+
+  const state = {
+    day: 1,
+    money: 30000,
+    clockMinutes: 7 * 60, // 07:00 to 21:00 (14 hours = 840 game mins)
+    running: false,
+    paused: false,
+    dayEnded: false,
+    stock: { mie: 8, teh: 8, kopi: 8, kerupuk: 8, telur: 6, chiki: 8 },
+    upgrades: { lamp: false, fridge: false, shelf: false, catbowl: false },
+    currentCustomer: null,
+    tray: [], // array of product ids
+    spawnCooldown: 1.0,
+    dayStats: {
+      served: 0,
+      missed: 0,
+      revenue: 0,
+      cost: 0
+    },
+    pettedCurrentCat: false,
+    skyMode: "auto", // "auto" | "night" | "day"
+    freezeTime: false
+  };
+
+  let mainInterval = null;
+  let lastTick = 0;
+
+  function saveProgress() {
+    try {
+      const payload = {
+        day: state.day,
+        money: state.money,
+        stock: state.stock,
+        upgrades: state.upgrades
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function loadSavedProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function formatRp(num) {
+    return "Rp " + Math.max(0, Math.round(num)).toLocaleString("id-ID");
+  }
+
+  function getMaxStock() {
+    return state.upgrades.shelf ? 14 : 9;
+  }
+
+  function getSellPrice(prod) {
+    let p = prod.price;
+    if (state.upgrades.fridge && prod.cat === "drink") p += 1500;
+    return p;
+  }
+
+  // ============================================================
+  // 4. DOM ELEMENTS
+  // ============================================================
+  const el = {
+    hudDay: document.getElementById("hud-day"),
+    hudClock: document.getElementById("hud-clock"),
+    hudPhaseIcon: document.getElementById("hud-phase-icon"),
+    hudMoney: document.getElementById("hud-money"),
+    hudServed: document.getElementById("hud-served"),
+    shopBadge: document.getElementById("shop-badge"),
+    timeTint: document.getElementById("time-tint"),
+    bgWarungNight: document.getElementById("bg-warung-night-img"),
+    fgCounterNight: document.getElementById("fg-counter-night-img"),
+    btnDebug: document.getElementById("btn-debug"),
+    panelDebug: document.getElementById("panel-debug"),
+    btnCloseDebug: document.getElementById("btn-close-debug"),
+    dbgTimeMorning: document.getElementById("dbg-time-morning"),
+    dbgTimeSunset: document.getElementById("dbg-time-sunset"),
+    dbgTimeNight: document.getElementById("dbg-time-night"),
+    dbgTimeAuto: document.getElementById("dbg-time-auto"),
+    dbgFreezeTime: document.getElementById("dbg-freeze-time"),
+    dbgEndDay: document.getElementById("dbg-end-day"),
+    dbgSpawnIbu: document.getElementById("dbg-spawn-ibu"),
+    dbgSpawnBocil: document.getElementById("dbg-spawn-bocil"),
+    dbgSpawnOjol: document.getElementById("dbg-spawn-ojol"),
+    dbgSpawnKucing: document.getElementById("dbg-spawn-kucing"),
+    dbgAddMoney: document.getElementById("dbg-add-money"),
+    dbgFillStock: document.getElementById("dbg-fill-stock"),
+    dbgUnlockAll: document.getElementById("dbg-unlock-all"),
+    lampOverlay: document.getElementById("lamp-overlay"),
+    stageUpgrades: document.getElementById("stage-upgrades"),
+    toastBox: document.getElementById("toast-box"),
+    fxLayer: document.getElementById("fx-layer"),
+
+    orderArea: document.getElementById("order-area"),
+    custName: document.getElementById("cust-name"),
+    custRole: document.getElementById("cust-role"),
+    custMoodIcon: document.getElementById("cust-mood-icon"),
+    patienceBar: document.getElementById("patience-bar"),
+    custDialog: document.getElementById("cust-dialog"),
+    orderItemsList: document.getElementById("order-items-list"),
+
+    customerWrapper: document.getElementById("customer-wrapper"),
+    customerSprite: document.getElementById("customer-sprite"),
+    btnPetCat: document.getElementById("btn-pet-cat"),
+    waitingBanner: document.getElementById("waiting-banner"),
+
+    traySlots: document.getElementById("tray-slots"),
+    trayTotalPrice: document.getElementById("tray-total-price"),
+    btnServe: document.getElementById("btn-serve"),
+    btnClearTray: document.getElementById("btn-clear-tray"),
+    shelfGrid: document.getElementById("shelf-grid"),
+
+    modalStart: document.getElementById("modal-start"),
+    btnStartGame: document.getElementById("btn-start-game"),
+    btnContinueGame: document.getElementById("btn-continue-game"),
+    savedDayNum: document.getElementById("saved-day-num"),
+    btnHowToPlay: document.getElementById("btn-how-to-play"),
+    modalHowTo: document.getElementById("modal-howto"),
+    btnCloseHowTo: document.getElementById("btn-close-howto"),
+    btnHowToPlayNow: document.getElementById("btn-howto-play-now"),
+    btnHomeAudio: document.getElementById("btn-home-audio"),
+    iconHomeAudio: document.getElementById("icon-home-audio"),
+    btnBackHome: document.getElementById("btn-back-home"),
+
+    modalShop: document.getElementById("modal-shop"),
+    btnShop: document.getElementById("btn-shop"),
+    btnCloseShop: document.getElementById("btn-close-shop"),
+    shopMoneyDisplay: document.getElementById("shop-money-display"),
+    tabRestock: document.getElementById("tab-restock"),
+    tabUpgrades: document.getElementById("tab-upgrades"),
+    panelRestock: document.getElementById("panel-restock"),
+    panelUpgrades: document.getElementById("panel-upgrades"),
+    shopRestockList: document.getElementById("shop-restock-list"),
+    shopUpgradeList: document.getElementById("shop-upgrade-list"),
+    btnRestockAll: document.getElementById("btn-restock-all"),
+
+    modalRecap: document.getElementById("modal-recap"),
+    recapTitle: document.getElementById("recap-title"),
+    recapSubtitle: document.getElementById("recap-subtitle"),
+    recapServed: document.getElementById("recap-served"),
+    recapRevenue: document.getElementById("recap-revenue"),
+    recapCost: document.getElementById("recap-cost"),
+    recapMoney: document.getElementById("recap-money"),
+    recapStars: document.getElementById("recap-stars"),
+    recapNextNum: document.getElementById("recap-next-num"),
+    btnRecapShop: document.getElementById("btn-recap-shop"),
+    btnNextDay: document.getElementById("btn-next-day"),
+
+    modalPause: document.getElementById("modal-pause"),
+    btnPause: document.getElementById("btn-pause"),
+    btnResume: document.getElementById("btn-resume"),
+    btnResetSave: document.getElementById("btn-reset-save"),
+    btnAudio: document.getElementById("btn-audio"),
+    iconAudioImg: document.getElementById("icon-audio-img")
+  };
+
+  // ============================================================
+  // 5. VISUAL FX & TOASTS
+  // ============================================================
+  function showToast(msg, tone = "warm") {
+    const div = document.createElement("div");
+    const colors = tone === "good"
+      ? "bg-[#2d6b43] border-[#8ce0a4] text-white"
+      : tone === "warn"
+        ? "bg-[#b54230] border-[#ffaea0] text-white"
+        : "bg-[#4a2812]/95 border-[#d9a773] text-[#fff6e5]";
+    div.className = `${colors} border text-xs font-extrabold px-3 py-1.5 rounded-xl shadow-lg transition-opacity duration-300`;
+    div.textContent = msg;
+    el.toastBox.appendChild(div);
+    setTimeout(() => {
+      div.style.opacity = "0";
+      setTimeout(() => div.remove(), 320);
+    }, 2100);
+  }
+
+  function spawnFloatingText(text, color = "#ffe57f", xPct = 50, yPct = 44) {
+    const span = document.createElement("div");
+    span.className = "floating-reward absolute font-black text-base sm:text-xl drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]";
+    span.style.left = xPct + "%";
+    span.style.top = yPct + "%";
+    span.style.color = color;
+    span.textContent = text;
+    el.fxLayer.appendChild(span);
+    setTimeout(() => span.remove(), 1200);
+  }
+
+  // ============================================================
+  // 6. RENDERING UI
+  // ============================================================
+  function renderHud() {
+    el.hudDay.textContent = `Hari ${state.day}`;
+    el.hudMoney.textContent = formatRp(state.money);
+    el.hudServed.textContent = `${state.dayStats.served} pelanggan`;
+    el.shopMoneyDisplay.textContent = formatRp(state.money);
+
+    // Cozy 1-hour display steps (e.g. 07:00 -> 08:00 -> 09:00 ... -> 21:00)
+    const h = Math.floor(state.clockMinutes / 60);
+    const m = 0;
+    const hh = String(h).padStart(2, "0");
+    const mm = String(m).padStart(2, "0");
+
+    let phase = "Pagi";
+    let iconKey = "sun";
+    let tint = "rgba(255, 226, 155, 0.06)";
+    let nightAlpha = 0;
+    let lampOpacity = state.upgrades.lamp ? 0.25 : 0;
+
+    if (h >= 11 && h < 15) {
+      phase = "Siang";
+      iconKey = "sun";
+      tint = "rgba(255, 248, 220, 0.02)";
+      nightAlpha = 0;
+    } else if (h >= 15 && h < 18) {
+      phase = "Sore";
+      iconKey = "sunset";
+      // Smooth golden-hour into twilight transition (16:30 to 18:00)
+      const duskProgress = Math.max(0, Math.min(1, (state.clockMinutes - 16.5 * 60) / 90));
+      tint = `rgba(235, 128, 52, ${(0.18 * (1 - duskProgress * 0.5)).toFixed(2)})`;
+      nightAlpha = duskProgress * 0.65;
+      lampOpacity = state.upgrades.lamp ? 0.45 : 0.15;
+    } else if (h >= 18) {
+      phase = "Malam";
+      iconKey = "moon";
+      const nightProgress = Math.max(0, Math.min(1, (state.clockMinutes - 18 * 60) / 35));
+      tint = "rgba(18, 22, 48, 0.04)";
+      nightAlpha = 0.65 + nightProgress * 0.35;
+      lampOpacity = state.upgrades.lamp ? 0.65 : 0.2;
+    }
+
+    // Manual preview override if user toggles sky mode
+    if (state.skyMode === "night") {
+      nightAlpha = 1;
+      tint = "rgba(18, 22, 48, 0.04)";
+      iconKey = "moon";
+      lampOpacity = state.upgrades.lamp ? 0.65 : 0.2;
+    } else if (state.skyMode === "day") {
+      nightAlpha = 0;
+      tint = "rgba(255, 248, 220, 0.03)";
+      iconKey = "sun";
+    }
+
+    el.hudClock.textContent = `${hh}:${mm} ${phase}`;
+    if (el.hudPhaseIcon.dataset.iconKey !== iconKey) {
+      el.hudPhaseIcon.src = ASSETS.ui[iconKey];
+      el.hudPhaseIcon.dataset.iconKey = iconKey;
+    }
+    el.timeTint.style.background = tint;
+    el.bgWarungNight.style.opacity = nightAlpha.toFixed(2);
+    el.fgCounterNight.style.opacity = nightAlpha.toFixed(2);
+    el.lampOverlay.style.opacity = String(lampOpacity);
+
+    // Low stock warning badge
+    const hasLowStock = PRODUCTS.some(p => (state.stock[p.id] || 0) <= 2);
+    el.shopBadge.classList.toggle("hidden", !hasLowStock);
+
+    // Stage upgrade badges
+    el.stageUpgrades.innerHTML = "";
+    UPGRADES.forEach(u => {
+      if (state.upgrades[u.id]) {
+        const b = document.createElement("div");
+        b.className = "bg-[#3a200e]/85 text-[#ffebb8] border border-[#d9a773]/50 text-xs font-extrabold px-2.5 py-1 rounded-full backdrop-blur-sm shadow flex items-center gap-1.5";
+        b.innerHTML = `<img src="${u.iconImg}" alt="" class="w-4 h-4 ui-icon" /><span>${u.name}</span>`;
+        el.stageUpgrades.appendChild(b);
+      }
+    });
+  }
+
+  function renderShelves() {
+    el.shelfGrid.innerHTML = "";
+    const maxS = getMaxStock();
+    PRODUCTS.forEach(prod => {
+      const qty = state.stock[prod.id] || 0;
+      const sellPrice = getSellPrice(prod);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.disabled = qty <= 0;
+      btn.className = "shelf-btn relative rounded-2xl p-1.5 sm:p-2 flex flex-col items-center justify-between text-center cursor-pointer";
+      btn.dataset.prodId = prod.id;
+
+      const lowBadgeClass = qty === 0
+        ? "bg-[#c94c38] text-white"
+        : qty <= 2
+          ? "bg-[#e59f24] text-[#3a200c]"
+          : "bg-[#3c8c5c] text-white";
+
+      btn.innerHTML = `
+        <span class="hidden sm:inline-block absolute top-1 left-1.5 text-[10px] font-black text-[#8c5832]/80 bg-[#fff3dc] px-1.5 rounded">${prod.key}</span>
+        <span class="absolute top-1 right-1.5 text-[10px] font-black px-1.5 py-0.5 rounded-full ${lowBadgeClass}">${qty}/${maxS}</span>
+        <div class="h-12 w-full flex items-center justify-center">
+          <img src="${prod.img}" alt="${prod.name}" class="max-h-full max-w-full object-contain item-shadow pointer-events-none" />
+        </div>
+        <div class="w-full leading-tight">
+          <div class="text-[11px] sm:text-xs font-black text-[#4a2610] truncate">${prod.name}</div>
+          <div class="text-[10px] sm:text-[11px] font-extrabold text-[#2e7348]">${formatRp(sellPrice)}</div>
+        </div>
+      `;
+
+      btn.addEventListener("click", () => addToTray(prod.id));
+      el.shelfGrid.appendChild(btn);
+    });
+  }
+
+  function renderTray() {
+    el.traySlots.innerHTML = "";
+    let total = 0;
+
+    if (state.tray.length === 0) {
+      el.traySlots.innerHTML = `<span class="text-xs text-[#e8cba0]/75 italic font-semibold">Klik barang di rak bawah untuk taruh di nampan...</span>`;
+    } else {
+      state.tray.forEach((pid, idx) => {
+        const prod = PRODUCTS.find(p => p.id === pid);
+        if (!prod) return;
+        total += getSellPrice(prod);
+        const itemBtn = document.createElement("button");
+        itemBtn.type = "button";
+        itemBtn.title = `Kembalikan ${prod.name}`;
+        itemBtn.className = "tray-item-pop relative bg-[#fff7e6] hover:bg-[#ffe9c4] border-2 border-[#c9975b] rounded-xl p-1 h-11 w-11 sm:h-12 sm:w-12 flex items-center justify-center shadow cursor-pointer transition";
+        itemBtn.innerHTML = `<img src="${prod.img}" alt="${prod.name}" class="max-h-full max-w-full object-contain item-shadow" />`;
+        itemBtn.addEventListener("click", () => removeFromTray(idx));
+        el.traySlots.appendChild(itemBtn);
+      });
+    }
+
+    el.trayTotalPrice.textContent = formatRp(total);
+    el.btnServe.disabled = !state.currentCustomer || state.tray.length === 0;
+
+    // Highlight Serve button when tray matches current customer order
+    if (state.currentCustomer && isTrayMatchingOrder()) {
+      el.btnServe.classList.add("ring-2", "ring-[#ffe57f]", "scale-[1.03]");
+    } else {
+      el.btnServe.classList.remove("ring-2", "ring-[#ffe57f]", "scale-[1.03]");
+    }
+  }
+
+  function renderCustomer() {
+    const c = state.currentCustomer;
+    if (!c) {
+      el.orderArea.style.opacity = "0";
+      el.orderArea.style.pointerEvents = "none";
+      el.customerWrapper.style.opacity = "0";
+      el.btnPetCat.classList.add("hidden");
+      el.waitingBanner.classList.toggle("hidden", !state.running || state.dayEnded);
+      return;
+    }
+
+    el.waitingBanner.classList.add("hidden");
+    el.orderArea.style.opacity = "1";
+    el.orderArea.style.pointerEvents = "auto";
+    el.customerWrapper.style.opacity = "1";
+
+    el.custName.textContent = c.template.name;
+    el.custRole.textContent = c.template.role;
+    el.custDialog.textContent = `"${c.dialog}"`;
+
+    if (el.customerSprite.dataset.charId !== c.template.id) {
+      el.customerSprite.src = c.template.img;
+      el.customerSprite.dataset.charId = c.template.id;
+    }
+
+    el.btnPetCat.classList.toggle("hidden", !c.template.isCat || state.pettedCurrentCat);
+    if (c.template.isCat) {
+      el.customerWrapper.style.height = "235px";
+      el.customerWrapper.style.marginBottom = "128px";
+    } else {
+      el.customerWrapper.style.height = "";
+      el.customerWrapper.style.marginBottom = "";
+    }
+
+    // Render requested order chips with real item sprites
+    el.orderItemsList.innerHTML = "";
+    const counts = {};
+    c.order.forEach(pid => { counts[pid] = (counts[pid] || 0) + 1; });
+
+    // Also check how many of each are already on tray
+    const trayCounts = {};
+    state.tray.forEach(pid => { trayCounts[pid] = (trayCounts[pid] || 0) + 1; });
+
+    Object.entries(counts).forEach(([pid, need]) => {
+      const prod = PRODUCTS.find(p => p.id === pid);
+      if (!prod) return;
+      const have = trayCounts[pid] || 0;
+      const done = have >= need;
+
+      const chip = document.createElement("div");
+      chip.className = `flex items-center gap-1.5 px-2.5 py-1 rounded-xl border-2 transition ${
+        done
+          ? "bg-[#def7e5] border-[#3c8c5c] text-[#1e5c35]"
+          : "bg-[#fff8ec] border-[#d4ae78] text-[#4a2610]"
+      }`;
+      chip.innerHTML = `
+        <img src="${prod.img}" alt="${prod.name}" class="h-7 w-7 object-contain item-shadow" />
+        <span class="text-xs font-black">${need}x ${prod.name}</span>
+        ${done ? '<span class="text-xs">✓</span>' : ""}
+      `;
+      el.orderItemsList.appendChild(chip);
+    });
+
+    updatePatienceUI();
+  }
+
+  function updatePatienceUI() {
+    const c = state.currentCustomer;
+    if (!c) return;
+    const pct = Math.max(0, Math.min(100, (c.patienceLeft / c.patienceMax) * 100));
+    el.patienceBar.style.width = pct + "%";
+    if (pct > 55) {
+      el.patienceBar.style.backgroundColor = "#45a05a";
+      el.custMoodIcon.textContent = c.template.isCat ? "😺" : "😊";
+    } else if (pct > 25) {
+      el.patienceBar.style.backgroundColor = "#e59f24";
+      el.custMoodIcon.textContent = c.template.isCat ? "🙀" : "😅";
+    } else {
+      el.patienceBar.style.backgroundColor = "#c94c38";
+      el.custMoodIcon.textContent = c.template.isCat ? "😿" : "😣";
+    }
+  }
+
+  // ============================================================
+  // 7. GAMEPLAY LOGIC
+  // ============================================================
+  function spawnCustomer(forcedId = null) {
+    let tpl = null;
+    if (forcedId) {
+      tpl = CUSTOMERS.find(c => c.id === forcedId) || null;
+    }
+    if (!tpl) {
+      // Weighted selection (Oyen appears more often with catbowl upgrade)
+      const pool = [];
+      CUSTOMERS.forEach(c => {
+        const weight = c.isCat ? (state.upgrades.catbowl ? 3 : 1) : 4;
+        for (let i = 0; i < weight; i++) pool.push(c);
+      });
+      tpl = pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    // Order size scales gently with day (1-2 on Day 1, up to 3 on Day 2+)
+    const maxItems = tpl.isCat ? 1 : (state.day === 1 ? 2 : 3);
+    const count = tpl.isCat ? 1 : (1 + Math.floor(Math.random() * maxItems));
+
+    // Prefer in-stock items most of the time so gameplay stays cozy & fair
+    const inStock = PRODUCTS.filter(p => (state.stock[p.id] || 0) > 0).map(p => p.id);
+    const preferredInStock = tpl.prefs.filter(id => inStock.includes(id));
+
+    const order = [];
+    for (let i = 0; i < count; i++) {
+      let pickPool = preferredInStock.length > 0 ? preferredInStock : tpl.prefs;
+      if (Math.random() < 0.25 && inStock.length > 0) pickPool = inStock;
+      const pid = pickPool[Math.floor(Math.random() * pickPool.length)];
+      order.push(pid);
+    }
+
+    const patienceBonus = state.upgrades.lamp ? 1.25 : 1.0;
+    const pMax = tpl.patience * patienceBonus;
+    const dialog = tpl.greetings[Math.floor(Math.random() * tpl.greetings.length)];
+
+    state.currentCustomer = {
+      template: tpl,
+      order,
+      dialog,
+      patienceMax: pMax,
+      patienceLeft: pMax
+    };
+    state.pettedCurrentCat = false;
+
+    // Play entrance animation
+    el.customerWrapper.classList.remove("customer-enter", "customer-happy", "customer-shake");
+    void el.customerWrapper.offsetWidth;
+    el.customerWrapper.classList.add("customer-enter");
+
+    if (tpl.isCat) AudioEngine.sfxMeow();
+    renderCustomer();
+    renderTray();
+  }
+
+  function addToTray(prodId) {
+    if (!state.running || state.paused || state.dayEnded) return;
+    if (!state.currentCustomer) {
+      showToast("Tunggu pelanggan datang dulu ya~", "warm");
+      return;
+    }
+    if ((state.stock[prodId] || 0) <= 0) {
+      showToast("Stok habis! Klik Kulakan untuk isi ulang.", "warn");
+      AudioEngine.sfxWrong();
+      return;
+    }
+    if (state.tray.length >= 4) {
+      showToast("Nampan penuh! Klik barang di nampan untuk kembalikan.", "warm");
+      return;
+    }
+
+    state.stock[prodId]--;
+    state.tray.push(prodId);
+    AudioEngine.sfxPick();
+    renderShelves();
+    renderTray();
+    renderCustomer();
+    renderHud();
+  }
+
+  function removeFromTray(index) {
+    if (index < 0 || index >= state.tray.length) return;
+    const [pid] = state.tray.splice(index, 1);
+    state.stock[pid] = (state.stock[pid] || 0) + 1;
+    AudioEngine.sfxRemove();
+    renderShelves();
+    renderTray();
+    renderCustomer();
+    renderHud();
+  }
+
+  function clearTray() {
+    if (state.tray.length === 0) return;
+    while (state.tray.length > 0) {
+      const pid = state.tray.pop();
+      state.stock[pid] = (state.stock[pid] || 0) + 1;
+    }
+    AudioEngine.sfxRemove();
+    renderShelves();
+    renderTray();
+    renderCustomer();
+    renderHud();
+  }
+
+  function isTrayMatchingOrder() {
+    const c = state.currentCustomer;
+    if (!c || state.tray.length !== c.order.length) return false;
+    const a = [...state.tray].sort();
+    const b = [...c.order].sort();
+    return a.every((v, i) => v === b[i]);
+  }
+
+  function serveCustomer() {
+    const c = state.currentCustomer;
+    if (!c || !state.running || state.paused) return;
+
+    if (!isTrayMatchingOrder()) {
+      AudioEngine.sfxWrong();
+      el.customerWrapper.classList.remove("customer-shake");
+      void el.customerWrapper.offsetWidth;
+      el.customerWrapper.classList.add("customer-shake");
+      el.custDialog.textContent = c.template.isCat
+        ? '"Meong? (Oyen mengendus bingung, sepertinya bukan itu yang dia mau)"'
+        : '"Eh, kayaknya pesananku kurang pas deh, cek lagi ya!"';
+      return;
+    }
+
+    // Calculate Earnings + Fast Tip + Upgrades
+    let baseTotal = 0;
+    c.order.forEach(pid => {
+      const prod = PRODUCTS.find(p => p.id === pid);
+      if (prod) baseTotal += getSellPrice(prod);
+    });
+
+    const speedRatio = c.patienceLeft / c.patienceMax;
+    let tip = speedRatio > 0.55 ? 1000 : (speedRatio > 0.3 ? 500 : 0);
+    if (state.upgrades.shelf) tip += 500;
+    if (c.template.isCat) {
+      tip += state.upgrades.catbowl ? 3500 : 1500;
+    }
+
+    const earned = baseTotal + tip;
+    state.money += earned;
+    state.dayStats.served++;
+    state.dayStats.revenue += earned;
+    state.tray = [];
+
+    // Happy feedback
+    if (c.template.isCat) {
+      AudioEngine.sfxMeow();
+    }
+    AudioEngine.sfxCash();
+
+    el.customerWrapper.classList.remove("customer-happy");
+    void el.customerWrapper.offsetWidth;
+    el.customerWrapper.classList.add("customer-happy");
+
+    const thanks = c.template.thanks[Math.floor(Math.random() * c.template.thanks.length)];
+    el.custDialog.textContent = `"${thanks}"`;
+    spawnFloatingText(`+${formatRp(earned)}`, "#a6ffbe", 50, 42);
+    if (tip > 0) {
+      setTimeout(() => {
+        spawnFloatingText(c.template.isCat ? `✨ Hoki Oyen +${formatRp(tip)}` : `❤️ Tip +${formatRp(tip)}`, "#ffe57f", 54, 34);
+      }, 180);
+    }
+
+    renderHud();
+    renderTray();
+    saveProgress();
+
+    // Let the happy message show briefly before customer leaves
+    const leavingRef = c;
+    setTimeout(() => {
+      if (state.currentCustomer === leavingRef) {
+        state.currentCustomer = null;
+        state.spawnCooldown = 1.4;
+        renderCustomer();
+        renderTray();
+        if (state.clockMinutes >= 21 * 60) {
+          finishDay();
+        }
+      }
+    }, 850);
+  }
+
+  function petCat() {
+    const c = state.currentCustomer;
+    if (!c || !c.template.isCat || state.pettedCurrentCat) return;
+    state.pettedCurrentCat = true;
+    c.patienceLeft = c.patienceMax;
+    const bonus = state.upgrades.catbowl ? 2000 : 1000;
+    state.money += bonus;
+    state.dayStats.revenue += bonus;
+    AudioEngine.sfxMeow();
+    el.btnPetCat.classList.add("hidden");
+    el.customerWrapper.classList.remove("customer-happy");
+    void el.customerWrapper.offsetWidth;
+    el.customerWrapper.classList.add("customer-happy");
+    spawnFloatingText(`🐾 Prrr~ +${formatRp(bonus)}`, "#ffd88a", 50, 38);
+    renderHud();
+    updatePatienceUI();
+  }
+
+  // ============================================================
+  // 8. SHOP (KULAKAN & UPGRADES)
+  // ============================================================
+  function openShop(tab = "restock") {
+    state.paused = true;
+    el.modalShop.classList.remove("hidden");
+    switchShopTab(tab);
+    renderShop();
+  }
+
+  function closeShop() {
+    el.modalShop.classList.add("hidden");
+    if (!state.dayEnded && el.modalPause.classList.contains("hidden")) {
+      state.paused = false;
+    }
+  }
+
+  function switchShopTab(tab) {
+    const isRestock = tab === "restock";
+    el.panelRestock.classList.toggle("hidden", !isRestock);
+    el.panelUpgrades.classList.toggle("hidden", isRestock);
+
+    if (isRestock) {
+      el.tabRestock.className = "px-4 py-2 text-xs sm:text-sm font-black rounded-t-xl border-t-2 border-x-2 border-[#8c5832] bg-[#fffaf0] text-[#4a2610] -mb-[2px]";
+      el.tabUpgrades.className = "px-4 py-2 text-xs sm:text-sm font-extrabold rounded-t-xl text-[#7b4b2a] hover:text-[#4a2610]";
+    } else {
+      el.tabUpgrades.className = "px-4 py-2 text-xs sm:text-sm font-black rounded-t-xl border-t-2 border-x-2 border-[#8c5832] bg-[#fffaf0] text-[#4a2610] -mb-[2px]";
+      el.tabRestock.className = "px-4 py-2 text-xs sm:text-sm font-extrabold rounded-t-xl text-[#7b4b2a] hover:text-[#4a2610]";
+    }
+  }
+
+  function renderShop() {
+    el.shopMoneyDisplay.textContent = formatRp(state.money);
+    const maxS = getMaxStock();
+
+    // Restock cards
+    el.shopRestockList.innerHTML = "";
+    PRODUCTS.forEach(prod => {
+      const cur = state.stock[prod.id] || 0;
+      const missing = Math.max(0, maxS - cur);
+      const packQty = Math.min(3, missing);
+      const packCost = packQty * prod.cost;
+
+      const card = document.createElement("div");
+      card.className = "bg-[#fffaf0] border-2 border-[#d4ae78] rounded-2xl p-2.5 flex items-center justify-between gap-2";
+      card.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="${prod.img}" alt="${prod.name}" class="h-11 w-11 object-contain item-shadow shrink-0" />
+          <div class="min-w-0 leading-tight">
+            <div class="text-xs sm:text-sm font-black text-[#4a2610] truncate">${prod.name}</div>
+            <div class="text-[11px] font-bold text-[#7c4d2b]">Stok: <b>${cur}/${maxS}</b></div>
+            <div class="text-[10px] font-bold text-[#2e7348]">Kulak: ${formatRp(prod.cost)}/pcs</div>
+          </div>
+        </div>
+        <button type="button" ${missing === 0 || state.money < packCost ? "disabled" : ""}
+          class="shrink-0 bg-[#3c8c5c] hover:bg-[#46a16a] disabled:opacity-45 disabled:cursor-not-allowed text-white font-black text-xs px-3 py-1.5 rounded-xl border border-[#1e4d31] transition">
+          ${missing === 0 ? "Penuh" : `+${packQty} (${formatRp(packCost)})`}
+        </button>
+      `;
+
+      const btn = card.querySelector("button");
+      btn.addEventListener("click", () => {
+        if (packQty <= 0 || state.money < packCost) return;
+        state.money -= packCost;
+        state.dayStats.cost += packCost;
+        state.stock[prod.id] = cur + packQty;
+        AudioEngine.sfxPick();
+        saveProgress();
+        renderHud();
+        renderShelves();
+        renderShop();
+      });
+
+      el.shopRestockList.appendChild(card);
+    });
+
+    // Restock All button label
+    let totalMissingCost = 0;
+    PRODUCTS.forEach(p => {
+      const miss = Math.max(0, maxS - (state.stock[p.id] || 0));
+      totalMissingCost += miss * p.cost;
+    });
+    el.btnRestockAll.textContent = totalMissingCost > 0
+      ? `Restok Semua (${formatRp(totalMissingCost)})`
+      : "Semua Rak Penuh";
+    el.btnRestockAll.disabled = totalMissingCost === 0 || state.money < totalMissingCost;
+
+    // Upgrade cards
+    el.shopUpgradeList.innerHTML = "";
+    UPGRADES.forEach(u => {
+      const owned = !!state.upgrades[u.id];
+      const canBuy = !owned && state.money >= u.price;
+      const card = document.createElement("div");
+      card.className = `rounded-2xl p-3 border-2 flex flex-col justify-between gap-2 ${
+        owned ? "bg-[#e7f7ec] border-[#3c8c5c]" : "bg-[#fffaf0] border-[#d4ae78]"
+      }`;
+      card.innerHTML = `
+        <div class="flex items-start gap-2.5">
+          <div class="bg-[#f5e1be] p-1.5 rounded-xl border border-[#d4ae78] shrink-0"><img src="${u.iconImg}" alt="" class="w-8 h-8 ui-icon" /></div>
+          <div>
+            <div class="text-xs sm:text-sm font-black text-[#4a2610]">${u.name}</div>
+            <p class="text-[11px] font-bold text-[#6e4122] leading-snug mt-0.5">${u.desc}</p>
+          </div>
+        </div>
+        <button type="button" ${owned || !canBuy ? "disabled" : ""}
+          class="w-full py-1.5 rounded-xl font-black text-xs border transition ${
+            owned
+              ? "bg-[#3c8c5c] text-white border-[#1e4d31] opacity-90 cursor-default"
+              : "bg-[#e59f24] hover:bg-[#f0ad34] disabled:opacity-45 disabled:cursor-not-allowed text-[#3a200c] border-[#6b3c0b]"
+          }">
+          ${owned ? "✓ Sudah Terpasang" : `Beli — ${formatRp(u.price)}`}
+        </button>
+      `;
+
+      const btn = card.querySelector("button");
+      btn.addEventListener("click", () => {
+        if (owned || state.money < u.price) return;
+        state.money -= u.price;
+        state.upgrades[u.id] = true;
+        AudioEngine.sfxUpgrade();
+        showToast(`${u.name} berhasil dipasang!`, "good");
+        saveProgress();
+        renderHud();
+        renderShelves();
+        renderShop();
+      });
+
+      el.shopUpgradeList.appendChild(card);
+    });
+  }
+
+  // ============================================================
+  // 9. DAY LOOP & RECAP
+  // ============================================================
+  function startDay(isFresh = false) {
+    if (isFresh) {
+      state.day = 1;
+      state.money = 30000;
+      state.stock = { mie: 8, teh: 8, kopi: 8, kerupuk: 8, telur: 6, chiki: 8 };
+      state.upgrades = { lamp: false, fridge: false, shelf: false, catbowl: false };
+    }
+    state.clockMinutes = 7 * 60;
+    state.running = true;
+    state.paused = false;
+    state.dayEnded = false;
+    state.currentCustomer = null;
+    state.tray = [];
+    state.spawnCooldown = 0.8;
+    state.dayStats = { served: 0, missed: 0, revenue: 0, cost: 0 };
+
+    el.modalStart.classList.add("hidden");
+    el.modalRecap.classList.add("hidden");
+    el.modalPause.classList.add("hidden");
+
+    renderHud();
+    renderShelves();
+    renderTray();
+    renderCustomer();
+
+    if (mainInterval) clearInterval(mainInterval);
+    lastTick = performance.now();
+    mainInterval = setInterval(gameTick, 100);
+    showToast(`☀️ Hari ${state.day} dimulai! Selamat berjualan.`, "good");
+  }
+
+  function finishDay() {
+    if (state.dayEnded) return;
+    state.dayEnded = true;
+    state.paused = true;
+    clearTray();
+    state.currentCustomer = null;
+    renderCustomer();
+
+    const totalAttempt = state.dayStats.served + state.dayStats.missed;
+    const ratio = totalAttempt > 0 ? state.dayStats.served / totalAttempt : 1;
+    const starsCount = Math.max(1, Math.min(5, Math.round(ratio * 5)));
+
+    el.recapTitle.textContent = `Tutup Warung — Hari ${state.day}`;
+    el.recapSubtitle.textContent = starsCount >= 4
+      ? "Tetangga komplek puas banget sama pelayananmu!"
+      : "Lumayan ramai! Besok kita siapkan stok lebih rapi lagi.";
+    el.recapServed.textContent = `${state.dayStats.served} orang`;
+    el.recapRevenue.textContent = formatRp(state.dayStats.revenue);
+    el.recapCost.textContent = `-${formatRp(state.dayStats.cost)}`;
+    el.recapMoney.textContent = formatRp(state.money);
+    el.recapStars.innerHTML = Array.from({ length: 5 }, (_, i) =>
+      `<img src="${ASSETS.ui.star}" alt="" class="inline-block w-5 h-5 ui-icon ${i < starsCount ? "" : "opacity-25 grayscale"}" />`
+    ).join("");
+    el.recapNextNum.textContent = String(state.day + 1);
+
+    state.day++;
+    saveProgress();
+    el.modalRecap.classList.remove("hidden");
+  }
+
+  function gameTick() {
+    const now = performance.now();
+    const dt = Math.min(0.25, (now - lastTick) / 1000);
+    lastTick = now;
+
+    if (!state.running || state.paused || state.dayEnded) return;
+
+    // Advance clock smoothly (~7.5 game mins/sec -> calm 10-minute ticks every ~1.35s)
+    if (!state.freezeTime) {
+      state.clockMinutes += dt * 7.5;
+    }
+    renderHud();
+
+    // If past 21:00 and no customer at counter, close the warung
+    if (state.clockMinutes >= 21 * 60 && !state.currentCustomer) {
+      finishDay();
+      return;
+    }
+
+    // Spawn next customer if counter is open and before closing time
+    if (!state.currentCustomer) {
+      if (state.clockMinutes < 20 * 60 + 35) {
+        state.spawnCooldown -= dt;
+        if (state.spawnCooldown <= 0) {
+          spawnCustomer();
+        }
+      }
+      return;
+    }
+
+    // Drain customer patience gently (paused when clock is frozen in debug)
+    if (!state.freezeTime) {
+      state.currentCustomer.patienceLeft -= dt;
+    }
+    updatePatienceUI();
+
+    if (state.currentCustomer.patienceLeft <= 0) {
+      const leftName = state.currentCustomer.template.name;
+      state.dayStats.missed++;
+      AudioEngine.sfxWrong();
+      showToast(`${leftName} pamit duluan karena kelamaan nunggu~`, "warn");
+      clearTray();
+      state.currentCustomer = null;
+      state.spawnCooldown = 1.6;
+      renderCustomer();
+      renderTray();
+    }
+  }
+
+  // ============================================================
+  // 10. EVENT LISTENERS & KEYBOARD SHORTCUTS
+  // ============================================================
+  el.btnStartGame.addEventListener("click", () => {
+    AudioEngine.init();
+    startDay(true);
+  });
+
+  el.btnContinueGame.addEventListener("click", () => {
+    AudioEngine.init();
+    const saved = loadSavedProgress();
+    if (saved) {
+      state.day = saved.day || 1;
+      state.money = typeof saved.money === "number" ? saved.money : 30000;
+      state.stock = Object.assign({ mie: 8, teh: 8, kopi: 8, kerupuk: 8, telur: 6, chiki: 8 }, saved.stock || {});
+      state.upgrades = Object.assign({ lamp: false, fridge: false, shelf: false, catbowl: false }, saved.upgrades || {});
+    }
+    startDay(false);
+  });
+
+  el.btnServe.addEventListener("click", serveCustomer);
+  el.btnClearTray.addEventListener("click", clearTray);
+  el.btnPetCat.addEventListener("click", petCat);
+
+  el.btnShop.addEventListener("click", () => openShop("restock"));
+  el.btnCloseShop.addEventListener("click", closeShop);
+  el.tabRestock.addEventListener("click", () => switchShopTab("restock"));
+  el.tabUpgrades.addEventListener("click", () => switchShopTab("upgrades"));
+
+  el.btnRestockAll.addEventListener("click", () => {
+    const maxS = getMaxStock();
+    let cost = 0;
+    PRODUCTS.forEach(p => {
+      cost += Math.max(0, maxS - (state.stock[p.id] || 0)) * p.cost;
+    });
+    if (cost <= 0 || state.money < cost) return;
+    state.money -= cost;
+    state.dayStats.cost += cost;
+    PRODUCTS.forEach(p => { state.stock[p.id] = maxS; });
+    AudioEngine.sfxCash();
+    showToast("Semua rak sudah terisi penuh!", "good");
+    saveProgress();
+    renderHud();
+    renderShelves();
+    renderShop();
+  });
+
+  el.btnRecapShop.addEventListener("click", () => {
+    el.modalRecap.classList.add("hidden");
+    openShop("restock");
+    // When closing shop from recap, return to recap modal
+    const restoreRecap = () => {
+      if (state.dayEnded) el.modalRecap.classList.remove("hidden");
+      el.btnCloseShop.removeEventListener("click", restoreRecap);
+    };
+    el.btnCloseShop.addEventListener("click", restoreRecap);
+  });
+
+  el.btnNextDay.addEventListener("click", () => {
+    startDay(false);
+  });
+
+  el.btnPause.addEventListener("click", () => {
+    if (!state.running || state.dayEnded) return;
+    state.paused = true;
+    el.modalPause.classList.remove("hidden");
+  });
+
+  el.btnResume.addEventListener("click", () => {
+    el.modalPause.classList.add("hidden");
+    if (el.modalShop.classList.contains("hidden")) state.paused = false;
+  });
+
+  el.btnResetSave.addEventListener("click", () => {
+    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+    el.modalPause.classList.add("hidden");
+    startDay(true);
+  });
+
+  function syncAudioUI(muted) {
+    el.iconAudioImg.classList.toggle("audio-muted-img", muted);
+    el.iconHomeAudio.classList.toggle("audio-muted-img", muted);
+    el.btnAudio.title = muted ? "Audio Dimatikan (Klik untuk Nyalakan)" : "Suara & Musik Aktif";
+  }
+
+  el.btnAudio.addEventListener("click", () => {
+    syncAudioUI(AudioEngine.toggle());
+  });
+
+  el.btnHomeAudio.addEventListener("click", () => {
+    syncAudioUI(AudioEngine.toggle());
+  });
+
+  el.btnHowToPlay.addEventListener("click", () => {
+    el.modalHowTo.classList.remove("hidden");
+  });
+
+  el.btnCloseHowTo.addEventListener("click", () => {
+    el.modalHowTo.classList.add("hidden");
+  });
+
+  el.btnHowToPlayNow.addEventListener("click", () => {
+    el.modalHowTo.classList.add("hidden");
+  });
+
+  el.btnBackHome.addEventListener("click", () => {
+    state.running = false;
+    state.paused = true;
+    saveProgress();
+    el.modalPause.classList.add("hidden");
+    el.panelDebug.classList.add("hidden");
+    const saved = loadSavedProgress();
+    if (saved && saved.day && saved.day >= 1) {
+      el.savedDayNum.textContent = String(saved.day);
+      el.btnContinueGame.classList.remove("hidden");
+    }
+    el.modalStart.classList.remove("hidden");
+  });
+
+  el.btnDebug.addEventListener("click", () => {
+    el.panelDebug.classList.toggle("hidden");
+  });
+
+  el.btnCloseDebug.addEventListener("click", () => {
+    el.panelDebug.classList.add("hidden");
+  });
+
+  el.dbgTimeMorning.addEventListener("click", () => {
+    state.skyMode = "auto";
+    state.clockMinutes = 8 * 60;
+    renderHud();
+    showToast("Debug: Pagi (08:00)", "warm");
+  });
+
+  el.dbgTimeSunset.addEventListener("click", () => {
+    state.skyMode = "auto";
+    state.clockMinutes = 17 * 60;
+    renderHud();
+    showToast("Debug: Sore Senja (17:00)", "warm");
+  });
+
+  el.dbgTimeNight.addEventListener("click", () => {
+    state.skyMode = "night";
+    state.clockMinutes = 19 * 60;
+    renderHud();
+    showToast("Debug: Malam (19:00)", "warm");
+  });
+
+  el.dbgTimeAuto.addEventListener("click", () => {
+    state.skyMode = "auto";
+    renderHud();
+    showToast("Debug: Latar mengikuti jam otomatis", "warm");
+  });
+
+  el.dbgFreezeTime.addEventListener("click", () => {
+    state.freezeTime = !state.freezeTime;
+    el.dbgFreezeTime.textContent = state.freezeTime ? "▶️ Jalankan Jam" : "⏱️ Bekukan Jam";
+    showToast(state.freezeTime ? "Debug: Jam & kesabaran dibekukan" : "Debug: Jam berjalan normal", "warm");
+  });
+
+  el.dbgEndDay.addEventListener("click", () => {
+    if (!state.running) startDay(false);
+    el.panelDebug.classList.add("hidden");
+    finishDay();
+  });
+
+  function debugSpawn(charId) {
+    if (!state.running) startDay(false);
+    clearTray();
+    spawnCustomer(charId);
+    showToast(`Debug: Spawn ${state.currentCustomer.template.name}`, "good");
+  }
+
+  el.dbgSpawnIbu.addEventListener("click", () => debugSpawn("ibu"));
+  el.dbgSpawnBocil.addEventListener("click", () => debugSpawn("bocil"));
+  el.dbgSpawnOjol.addEventListener("click", () => debugSpawn("ojol"));
+  el.dbgSpawnKucing.addEventListener("click", () => debugSpawn("kucing"));
+
+  el.dbgAddMoney.addEventListener("click", () => {
+    state.money += 50000;
+    AudioEngine.sfxCash();
+    saveProgress();
+    renderHud();
+    if (!el.modalShop.classList.contains("hidden")) renderShop();
+    showToast("Debug: +Rp 50.000 ditambahkan", "good");
+  });
+
+  el.dbgFillStock.addEventListener("click", () => {
+    const maxS = getMaxStock();
+    PRODUCTS.forEach(p => { state.stock[p.id] = maxS; });
+    AudioEngine.sfxPick();
+    saveProgress();
+    renderHud();
+    renderShelves();
+    if (!el.modalShop.classList.contains("hidden")) renderShop();
+    showToast("Debug: Semua stok rak penuh!", "good");
+  });
+
+  el.dbgUnlockAll.addEventListener("click", () => {
+    UPGRADES.forEach(u => { state.upgrades[u.id] = true; });
+    AudioEngine.sfxUpgrade();
+    saveProgress();
+    renderHud();
+    renderShelves();
+    if (!el.modalShop.classList.contains("hidden")) renderShop();
+    showToast("Debug: Semua upgrade aktif!", "good");
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (!state.running || state.paused || state.dayEnded) return;
+    if (e.key >= "1" && e.key <= "6") {
+      const prod = PRODUCTS[Number(e.key) - 1];
+      if (prod) addToTray(prod.id);
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      serveCustomer();
+    } else if (e.key === "Escape") {
+      clearTray();
+    }
+  });
+
+  // ============================================================
+  // 11. BOOTSTRAP ON LOAD
+  // ============================================================
+  const gameFrame = document.getElementById("game-frame");
+  function resizeGameFrame() {
+    if (!gameFrame) return;
+    const pad = 12;
+    const availW = Math.max(320, window.innerWidth - pad);
+    const availH = Math.max(180, window.innerHeight - pad);
+    const scale = Math.min(availW / 1280, availH / 720);
+    gameFrame.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener("resize", resizeGameFrame);
+
+  window.addEventListener("load", () => {
+    resizeGameFrame();
+    document.querySelectorAll("[data-asset]").forEach(img => {
+      const parts = img.getAttribute("data-asset").split(".");
+      let val = ASSETS;
+      for (const p of parts) val = val && val[p];
+      if (val) img.src = val;
+    });
+    const saved = loadSavedProgress();
+    if (saved && saved.day && saved.day > 1) {
+      el.savedDayNum.textContent = String(saved.day);
+      el.btnContinueGame.classList.remove("hidden");
+    }
+    renderHud();
+    renderShelves();
+    renderTray();
+  });
+})();
