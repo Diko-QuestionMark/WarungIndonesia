@@ -1,0 +1,50 @@
+(() => {
+  window.WarungScenes = window.WarungScenes || {};
+
+  window.WarungScenes.home = {
+    init(ctx) {
+      const { el, state, AudioEngine, loadSavedProgress, saveProgress, startDay, transitionScene, showScene } = ctx;
+
+      el.btnStartGame.addEventListener("click", () => {
+        AudioEngine.init();
+        transitionScene(() => startDay(true));
+      });
+
+      el.btnContinueGame.addEventListener("click", () => {
+        AudioEngine.init();
+        const saved = loadSavedProgress();
+        if (saved) {
+          state.day = saved.day || 1;
+          state.money = typeof saved.money === "number" ? saved.money : 30000;
+          state.stock = Object.assign({ mie: 8, teh: 8, kopi: 8, kerupuk: 8, telur: 6, chiki: 8 }, saved.stock || {});
+          state.upgrades = Object.assign({ lamp: false, fridge: false, shelf: false, catbowl: false }, saved.upgrades || {});
+        }
+        transitionScene(() => startDay(false));
+      });
+
+      el.btnBackHome.addEventListener("click", () => {
+        saveProgress();
+        transitionScene(() => showScene("home"));
+      });
+    },
+
+    enter(ctx) {
+      const { el, state, loadSavedProgress, renderCustomer, renderTray, sceneRest, stopMainLoop } = ctx;
+      state.running = false;
+      state.paused = true;
+      state.currentCustomer = null;
+      stopMainLoop();
+      renderCustomer();
+      renderTray();
+      if (sceneRest) sceneRest.classList.add("hidden");
+      const saved = loadSavedProgress();
+      if (saved && saved.day && saved.day >= 1) {
+        el.savedDayNum.textContent = String(saved.day);
+        el.btnContinueGame.classList.remove("hidden");
+      } else {
+        el.btnContinueGame.classList.add("hidden");
+      }
+      el.modalStart.classList.remove("hidden");
+    }
+  };
+})();

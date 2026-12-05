@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Warung Pojok — Kelontong Komplek</title>
+  <meta name="theme-color" content="#4a2c18" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/ui/icon-192.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -254,9 +257,6 @@
           Warung Pojok • Edisi Komplek
         </span>
       </div>
-      <div class="absolute bottom-3 right-4 text-xs font-extrabold text-[#ffefd6]/75 bg-[#3a200e]/60 border border-[#d9a773]/30 px-2.5 py-0.5 rounded-full backdrop-blur-sm">
-        v0.1.0
-      </div>
     </div>
 
     <!-- How-To-Play & Character Guide Sub-Modal -->
@@ -355,14 +355,30 @@
     </div>
   </div>
 
-  <!-- RUANG ISTIRAHAT (END OF DAY SCENE) -->
-  <div id="modal-recap" class="hidden absolute inset-0 z-50 flex items-center justify-end p-6 sm:p-10 bg-cover bg-center" style="background-image: linear-gradient(to right, rgba(28,14,5,0.22), rgba(28,14,5,0.68)), url('assets/rest_room.jpg');">
+  <!-- RUANG ISTIRAHAT SCENE (END OF DAY) -->
+  <div id="scene-rest" class="hidden absolute inset-0 z-40 bg-cover bg-center" style="background-image: url('assets/rest_room.jpg');">
     <div class="absolute top-4 left-4 sm:top-6 sm:left-6 wood-panel px-4 py-2 rounded-2xl text-[#fff8ec] flex items-center gap-2 shadow-lg">
       <img data-asset="ui.moon" alt="" class="w-5 h-5 ui-icon" />
       <span class="text-xs sm:text-sm font-black tracking-wide">Ruang Istirahat — Malam Hari</span>
     </div>
 
-    <div class="cream-card rounded-3xl max-w-md w-full p-5 sm:p-6 text-center shadow-2xl">
+    <!-- REST ROOM ACTION BAR -->
+    <div id="rest-actions" class="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2.5 wood-panel px-4 py-3 rounded-2xl shadow-2xl">
+      <button id="btn-recap-shop" type="button" class="flex items-center gap-1.5 bg-[#e59f24] hover:bg-[#f0ad34] text-[#3a200c] font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#6b3c0b] transition whitespace-nowrap">
+        <img data-asset="ui.box" alt="" class="w-4 h-4 ui-icon" /> Kulakan &amp; Upgrade
+      </button>
+      <button id="btn-open-recap" type="button" class="flex items-center gap-1.5 bg-[#fff6e5] hover:bg-[#f7e7cb] text-[#4a2610] font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#c9a374] transition whitespace-nowrap">
+        <img data-asset="ui.star" alt="" class="w-4 h-4 ui-icon" /> Lihat Rekap
+      </button>
+      <button id="btn-next-day" type="button" class="flex items-center gap-1.5 bg-[#3c8c5c] hover:bg-[#46a16a] text-white font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#1e4d31] transition whitespace-nowrap">
+        <img data-asset="ui.moon" alt="" class="w-4 h-4 ui-icon" /> Tidur &amp; Hari <span id="recap-next-num">2</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- END OF DAY RECAP MODAL -->
+  <div id="modal-recap" class="hidden absolute inset-0 z-[60] flex items-center justify-center p-4 bg-[#1c0e05]/65 backdrop-blur-sm">
+    <div id="recap-card" class="cream-card rounded-3xl max-w-md w-full p-5 sm:p-6 text-center shadow-2xl">
       <img data-asset="ui.moon" alt="" class="w-10 h-10 ui-icon mx-auto mb-1" />
       <h2 id="recap-title" class="text-2xl font-black text-[#4a2610]">Tutup Warung — Hari 1</h2>
       <p id="recap-subtitle" class="text-xs font-bold text-[#7c4d2b] mb-4">Alhamdulillah, hari yang hangat dan ramai!</p>
@@ -391,11 +407,8 @@
       </div>
 
       <div class="flex gap-2">
-        <button id="btn-recap-shop" type="button" class="flex-1 bg-[#e59f24] hover:bg-[#f0ad34] text-[#3a200c] font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#6b3c0b] transition">
-          📦 Kulakan Dulu
-        </button>
-        <button id="btn-next-day" type="button" class="flex-1 bg-[#3c8c5c] hover:bg-[#46a16a] text-white font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#1e4d31] transition">
-          🛏️ Tidur &amp; Hari <span id="recap-next-num">2</span>
+        <button id="btn-close-recap" type="button" class="w-full bg-[#3c8c5c] hover:bg-[#46a16a] text-white font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#1e4d31] transition">
+          Tutup Rekap
         </button>
       </div>
     </div>
@@ -470,10 +483,23 @@
     </div>
   </div>
 
+  <!-- SCENE TRANSITION OVERLAY -->
+  <div id="scene-transition" class="pointer-events-none absolute inset-0 z-[90] bg-[#1c0e05] opacity-0 transition-opacity duration-300"></div>
+
   </div> <!-- /#game-frame -->
 
   <script defer src="js/data.js"></script>
   <script defer src="js/audio.js"></script>
+  <script defer src="js/scenes/home.js"></script>
+  <script defer src="js/scenes/warung.js"></script>
+  <script defer src="js/scenes/rest.js"></script>
   <script defer src="js/game.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

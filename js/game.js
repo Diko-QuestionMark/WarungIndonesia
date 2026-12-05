@@ -182,15 +182,22 @@
     }, 2100);
   }
 
-  function spawnFloatingText(text, color = "#ffe57f", xPct = 50, yPct = 44) {
+  function spawnFloatingText(text, color = "#ffe57f", xPct = 50, yPct = 44, iconSrc = null) {
     const span = document.createElement("div");
-    span.className = "floating-reward absolute font-black text-base sm:text-xl drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]";
+    span.className = "floating-reward absolute flex items-center gap-1.5 font-black text-base sm:text-xl drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)] whitespace-nowrap";
     span.style.left = xPct + "%";
     span.style.top = yPct + "%";
     span.style.color = color;
-    span.textContent = text;
+    if (iconSrc) {
+      const img = document.createElement("img");
+      img.src = iconSrc;
+      img.alt = "";
+      img.className = "w-5 h-5 ui-icon inline-block";
+      span.appendChild(img);
+    }
+    span.appendChild(document.createTextNode(text));
     el.fxLayer.appendChild(span);
-    setTimeout(() => span.remove(), 1200);
+    setTimeout(() => span.remove(), 2250);
   }
 
   // ============================================================
@@ -412,16 +419,18 @@
     if (!c) return;
     const pct = Math.max(0, Math.min(100, (c.patienceLeft / c.patienceMax) * 100));
     el.patienceBar.style.width = pct + "%";
+    let moodAsset = ASSETS.ui.moodHappy;
     if (pct > 55) {
       el.patienceBar.style.backgroundColor = "#45a05a";
-      el.custMoodIcon.textContent = c.template.isCat ? "😺" : "😊";
+      moodAsset = ASSETS.ui.moodHappy;
     } else if (pct > 25) {
       el.patienceBar.style.backgroundColor = "#e59f24";
-      el.custMoodIcon.textContent = c.template.isCat ? "🙀" : "😅";
+      moodAsset = ASSETS.ui.moodNeutral;
     } else {
       el.patienceBar.style.backgroundColor = "#c94c38";
-      el.custMoodIcon.textContent = c.template.isCat ? "😿" : "😣";
+      moodAsset = ASSETS.ui.moodAngry;
     }
+    el.custMoodIcon.innerHTML = `<img src="${moodAsset}" alt="" class="w-5 h-5 ui-icon inline-block" />`;
   }
 
   // ============================================================
@@ -588,7 +597,13 @@
     spawnFloatingText(`+${formatRp(earned)}`, "#a6ffbe", 50, 42);
     if (tip > 0) {
       setTimeout(() => {
-        spawnFloatingText(c.template.isCat ? `✨ Hoki Oyen +${formatRp(tip)}` : `❤️ Tip +${formatRp(tip)}`, "#ffe57f", 54, 34);
+        spawnFloatingText(
+          c.template.isCat ? `Hoki Oyen +${formatRp(tip)}` : `Tip +${formatRp(tip)}`,
+          "#ffe57f",
+          54,
+          34,
+          c.template.isCat ? ASSETS.ui.star : ASSETS.ui.heart
+        );
       }, 180);
     }
 
@@ -624,7 +639,7 @@
     el.customerWrapper.classList.remove("customer-happy");
     void el.customerWrapper.offsetWidth;
     el.customerWrapper.classList.add("customer-happy");
-    spawnFloatingText(`🐾 Prrr~ +${formatRp(bonus)}`, "#ffd88a", 50, 38);
+    spawnFloatingText(`Prrr~ +${formatRp(bonus)}`, "#ffd88a", 50, 38, ASSETS.ui.paw);
     renderHud();
     updatePatienceUI();
   }
@@ -780,7 +795,7 @@
     state.dayStats = { served: 0, missed: 0, revenue: 0, cost: 0 };
 
     el.modalStart.classList.add("hidden");
-    el.modalRecap.classList.add("hidden");
+    showScene("warung");
     el.modalPause.classList.add("hidden");
 
     renderHud();
@@ -821,6 +836,7 @@
 
     state.day++;
     saveProgress();
+    showScene("rest");
     el.modalRecap.classList.remove("hidden");
   }
 
@@ -876,22 +892,64 @@
   // ============================================================
   // 10. EVENT LISTENERS & KEYBOARD SHORTCUTS
   // ============================================================
-  el.btnStartGame.addEventListener("click", () => {
-    AudioEngine.init();
-    startDay(true);
-  });
+  const sceneRest = document.getElementById("scene-rest");
 
-  el.btnContinueGame.addEventListener("click", () => {
-    AudioEngine.init();
-    const saved = loadSavedProgress();
-    if (saved) {
-      state.day = saved.day || 1;
-      state.money = typeof saved.money === "number" ? saved.money : 30000;
-      state.stock = Object.assign({ mie: 8, teh: 8, kopi: 8, kerupuk: 8, telur: 6, chiki: 8 }, saved.stock || {});
-      state.upgrades = Object.assign({ lamp: false, fridge: false, shelf: false, catbowl: false }, saved.upgrades || {});
+  const sceneCtx = {
+    el,
+    state,
+    AudioEngine,
+    loadSavedProgress,
+    saveProgress,
+    startDay,
+    transitionScene,
+    showScene,
+    renderHud,
+    renderShelves,
+    renderTray,
+    renderCustomer,
+    sceneRest,
+    stopMainLoop: () => {
+      if (mainInterval) {
+        clearInterval(mainInterval);
+        mainInterval = null;
+      }
     }
-    startDay(false);
-  });
+  };
+
+  function showScene(sceneName) {
+    el.modalPause.classList.add("hidden");
+    el.modalShop.classList.add("hidden");
+    el.modalRecap.classList.add("hidden");
+    el.panelDebug.classList.add("hidden");
+    if (el.fxLayer) el.fxLayer.innerHTML = "";
+
+    const scene = window.WarungScenes && window.WarungScenes[sceneName];
+    if (scene && typeof scene.enter === "function") {
+      scene.enter(sceneCtx);
+    }
+  }
+
+  function transitionScene(callback) {
+    const overlay = document.getElementById("scene-transition");
+    if (!overlay) {
+      callback();
+      return;
+    }
+    overlay.classList.remove("opacity-0");
+    overlay.classList.add("opacity-100");
+    setTimeout(() => {
+      callback();
+      setTimeout(() => {
+        overlay.classList.remove("opacity-100");
+        overlay.classList.add("opacity-0");
+      }, 60);
+    }, 280);
+  }
+
+  if (window.WarungScenes) {
+    if (window.WarungScenes.home) window.WarungScenes.home.init(sceneCtx);
+    if (window.WarungScenes.rest) window.WarungScenes.rest.init(sceneCtx);
+  }
 
   el.btnServe.addEventListener("click", serveCustomer);
   el.btnClearTray.addEventListener("click", clearTray);
@@ -921,7 +979,7 @@
   });
 
   el.btnRecapShop.addEventListener("click", () => {
-    el.modalRecap.classList.add("hidden");
+    showScene("warung");
     openShop("restock");
     // When closing shop from recap, return to recap modal
     const restoreRecap = () => {
@@ -931,9 +989,7 @@
     el.btnCloseShop.addEventListener("click", restoreRecap);
   });
 
-  el.btnNextDay.addEventListener("click", () => {
-    startDay(false);
-  });
+
 
   el.btnPause.addEventListener("click", () => {
     if (!state.running || state.dayEnded) return;
@@ -978,19 +1034,7 @@
     el.modalHowTo.classList.add("hidden");
   });
 
-  el.btnBackHome.addEventListener("click", () => {
-    state.running = false;
-    state.paused = true;
-    saveProgress();
-    el.modalPause.classList.add("hidden");
-    el.panelDebug.classList.add("hidden");
-    const saved = loadSavedProgress();
-    if (saved && saved.day && saved.day >= 1) {
-      el.savedDayNum.textContent = String(saved.day);
-      el.btnContinueGame.classList.remove("hidden");
-    }
-    el.modalStart.classList.remove("hidden");
-  });
+
 
   el.btnDebug.addEventListener("click", () => {
     el.panelDebug.classList.toggle("hidden");
