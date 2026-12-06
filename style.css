@@ -231,3 +231,29 @@ html, body {
     display: none !important;
   }
 }
+
+/* Mobile Landscape Layout (Inspired by Good Pizza, Great Pizza) */
+@media (pointer: coarse), (max-width: 960px) {
+  #customer-slot {
+    transform: translateX(-150px);
+  }
+
+  #order-area {
+    max-width: 340px !important;
+    margin-right: 1.25rem !important;
+  }
+
+  #cust-dialog {
+    font-size: 0.72rem !important;
+    line-height: 1.25 !important;
+  }
+
+  #shelf-grid .shelf-card {
+    padding: 0.45rem 0.35rem !important;
+  }
+
+  #shelf-grid .shelf-card img {
+    width: 3rem !important;
+    height: 3rem !important;
+  }
+}
