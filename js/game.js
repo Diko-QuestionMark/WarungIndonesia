@@ -12,16 +12,24 @@
     paused: false,
     dayEnded: false,
     stock: { mie: 8, teh: 8, kopi: 8, kerupuk: 8, telur: 6, chiki: 8 },
-    upgrades: { lamp: false, fridge: false, shelf: false, catbowl: false },
+    upgrades: { lamp: 0, fridge: 0, shelf: 0, catbowl: 0, supplier: 0, promo: 0 },
     currentCustomer: null,
+    customerQueue: [], // waiting customers (max 2)
     tray: [], // array of product ids
-    spawnCooldown: 1.0,
+    arrivalTimer: 1.2,
     dayStats: {
       served: 0,
       missed: 0,
       revenue: 0,
       cost: 0
     },
+    weekStats: {
+      totalServed: 0,
+      totalRevenue: 0,
+      starSum: 0,
+      daysCompleted: 0
+    },
+    endingShown: false,
     pettedCurrentCat: false,
     skyMode: "auto", // "auto" | "night" | "day"
     freezeTime: false
@@ -29,6 +37,7 @@
 
   let mainInterval = null;
   let lastTick = 0;
+  let customerUidCounter = 0;
 
   function saveProgress() {
     try {
@@ -36,7 +45,9 @@
         day: state.day,
         money: state.money,
         stock: state.stock,
-        upgrades: state.upgrades
+        upgrades: state.upgrades,
+        weekStats: state.weekStats,
+        endingShown: state.endingShown
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch (_) {}
@@ -56,14 +67,67 @@
     return "Rp " + Math.max(0, Math.round(num)).toLocaleString("id-ID");
   }
 
+  function normalizeUpgrades(raw) {
+    const base = { lamp: 0, fridge: 0, shelf: 0, catbowl: 0, supplier: 0, promo: 0 };
+    if (!raw || typeof raw !== "object") return base;
+    Object.keys(base).forEach((k) => {
+      const val = raw[k];
+      if (typeof val === "boolean") {
+        base[k] = val ? 1 : 0;
+      } else if (typeof val === "number" && Number.isFinite(val)) {
+        base[k] = Math.max(0, Math.min(3, Math.floor(val)));
+      }
+    });
+    return base;
+  }
+
+  function getUpgradeLevel(id) {
+    const val = state.upgrades[id];
+    if (typeof val === "boolean") return val ? 1 : 0;
+    return Math.max(0, Math.min(3, Number(val) || 0));
+  }
+
+  function getWarungRank() {
+    const totalLv = Object.keys(state.upgrades).reduce((sum, k) => sum + getUpgradeLevel(k), 0);
+    if (totalLv >= 18) return "Warung Legenda Komplek";
+    if (totalLv >= 13) return "Warung Favorit Komplek";
+    if (totalLv >= 8) return "Warung Andalan";
+    if (totalLv >= 4) return "Warung Rame";
+    return "Warung Pemula";
+  }
+
   function getMaxStock() {
-    return state.upgrades.shelf ? 14 : 9;
+    return [9, 12, 16, 22][getUpgradeLevel("shelf")];
   }
 
   function getSellPrice(prod) {
     let p = prod.price;
-    if (state.upgrades.fridge && prod.cat === "drink") p += 1500;
+    if (prod.cat === "drink") {
+      p += [0, 1000, 2500, 4500][getUpgradeLevel("fridge")];
+    }
     return p;
+  }
+
+  function getRestockCost(prod) {
+    const disc = [0, 0.1, 0.2, 0.3][getUpgradeLevel("supplier")];
+    return Math.max(500, Math.round((prod.cost * (1 - disc)) / 50) * 50);
+  }
+
+  const MAX_QUEUE_WAIT = 2; // 1 di depan meja + maks 2 mengantre = 3 total
+
+  function getCurrentDayName() {
+    return DAY_NAMES[(state.day - 1) % DAY_NAMES.length];
+  }
+
+  function getCurrentDayEvent() {
+    return DAY_EVENTS[(state.day - 1) % DAY_EVENTS.length];
+  }
+
+  function getNextArrivalInterval() {
+    const base = 8.5 + Math.random() * 3.0; // 8.5 - 11.5 detik
+    const promoMult = [1.0, 0.8, 0.65, 0.5][getUpgradeLevel("promo")];
+    const dayMult = getCurrentDayEvent().speedMult || 1.0;
+    return Number((base * promoMult * dayMult).toFixed(2));
   }
 
   // ============================================================
@@ -92,9 +156,12 @@
     dbgSpawnBocil: document.getElementById("dbg-spawn-bocil"),
     dbgSpawnOjol: document.getElementById("dbg-spawn-ojol"),
     dbgSpawnKucing: document.getElementById("dbg-spawn-kucing"),
+    dbgSpawnPakrt: document.getElementById("dbg-spawn-pakrt"),
+    dbgSpawnKost: document.getElementById("dbg-spawn-kost"),
     dbgAddMoney: document.getElementById("dbg-add-money"),
     dbgFillStock: document.getElementById("dbg-fill-stock"),
     dbgUnlockAll: document.getElementById("dbg-unlock-all"),
+    dbgTriggerEnding: document.getElementById("dbg-trigger-ending"),
     lampOverlay: document.getElementById("lamp-overlay"),
     stageUpgrades: document.getElementById("stage-upgrades"),
     toastBox: document.getElementById("toast-box"),
@@ -112,6 +179,7 @@
     customerSprite: document.getElementById("customer-sprite"),
     btnPetCat: document.getElementById("btn-pet-cat"),
     waitingBanner: document.getElementById("waiting-banner"),
+    queueStage: document.getElementById("queue-stage"),
 
     traySlots: document.getElementById("tray-slots"),
     trayTotalPrice: document.getElementById("tray-total-price"),
@@ -164,6 +232,17 @@
     btnRecapShop: document.getElementById("btn-recap-shop"),
     btnNextDay: document.getElementById("btn-next-day"),
 
+    modalEnding: document.getElementById("modal-ending"),
+    endingBadge: document.getElementById("ending-badge"),
+    endingTitle: document.getElementById("ending-title"),
+    endingStory: document.getElementById("ending-story"),
+    endingServed: document.getElementById("ending-served"),
+    endingRevenue: document.getElementById("ending-revenue"),
+    endingStars: document.getElementById("ending-stars"),
+    endingRank: document.getElementById("ending-rank"),
+    btnEndingHome: document.getElementById("btn-ending-home"),
+    btnEndingEndless: document.getElementById("btn-ending-endless"),
+
     modalPause: document.getElementById("modal-pause"),
     btnPause: document.getElementById("btn-pause"),
     btnResume: document.getElementById("btn-resume"),
@@ -212,7 +291,7 @@
   // 6. RENDERING UI
   // ============================================================
   function renderHud() {
-    el.hudDay.textContent = `Hari ${state.day}`;
+    el.hudDay.textContent = `Hari ${state.day} • ${getCurrentDayName()}${state.day > 7 ? " ∞" : ""}`;
     el.hudMoney.textContent = formatRp(state.money);
     el.hudServed.textContent = `${state.dayStats.served} pelanggan`;
     el.shopMoneyDisplay.textContent = formatRp(state.money);
@@ -227,7 +306,8 @@
     let iconKey = "sun";
     let tint = "rgba(255, 226, 155, 0.06)";
     let nightAlpha = 0;
-    let lampOpacity = state.upgrades.lamp ? 0.25 : 0;
+    const lampLv = getUpgradeLevel("lamp");
+    let lampOpacity = lampLv > 0 ? Math.min(0.35, 0.15 + lampLv * 0.06) : 0;
 
     if (h >= 11 && h < 15) {
       phase = "Siang";
@@ -241,14 +321,14 @@
       const duskProgress = Math.max(0, Math.min(1, (state.clockMinutes - 16.5 * 60) / 90));
       tint = `rgba(235, 128, 52, ${(0.18 * (1 - duskProgress * 0.5)).toFixed(2)})`;
       nightAlpha = duskProgress * 0.65;
-      lampOpacity = state.upgrades.lamp ? 0.45 : 0.15;
+      lampOpacity = lampLv > 0 ? Math.min(0.55, 0.32 + lampLv * 0.08) : 0.15;
     } else if (h >= 18) {
       phase = "Malam";
       iconKey = "moon";
       const nightProgress = Math.max(0, Math.min(1, (state.clockMinutes - 18 * 60) / 35));
       tint = "rgba(18, 22, 48, 0.04)";
       nightAlpha = 0.65 + nightProgress * 0.35;
-      lampOpacity = state.upgrades.lamp ? 0.65 : 0.2;
+      lampOpacity = lampLv > 0 ? Math.min(0.75, 0.48 + lampLv * 0.09) : 0.2;
     }
 
     // Manual preview override if user toggles sky mode
@@ -256,7 +336,7 @@
       nightAlpha = 1;
       tint = "rgba(18, 22, 48, 0.04)";
       iconKey = "moon";
-      lampOpacity = state.upgrades.lamp ? 0.65 : 0.2;
+      lampOpacity = lampLv > 0 ? Math.min(0.75, 0.48 + lampLv * 0.09) : 0.2;
     } else if (state.skyMode === "day") {
       nightAlpha = 0;
       tint = "rgba(255, 248, 220, 0.03)";
@@ -280,10 +360,12 @@
     // Stage upgrade badges
     el.stageUpgrades.innerHTML = "";
     UPGRADES.forEach(u => {
-      if (state.upgrades[u.id]) {
+      const lv = getUpgradeLevel(u.id);
+      if (lv > 0) {
+        const curInfo = u.levels[lv - 1];
         const b = document.createElement("div");
         b.className = "bg-[#3a200e]/85 text-[#ffebb8] border border-[#d9a773]/50 text-xs font-extrabold px-2.5 py-1 rounded-full backdrop-blur-sm shadow flex items-center gap-1.5";
-        b.innerHTML = `<img src="${u.iconImg}" alt="" class="w-4 h-4 ui-icon" /><span>${u.name}</span>`;
+        b.innerHTML = `<img src="${u.iconImg}" alt="" class="w-4 h-4 ui-icon" /><span>${curInfo.name}</span><span class="text-[10px] bg-[#e59f24] text-[#3a200c] px-1.5 rounded-full font-black">Lv.${lv}</span>`;
         el.stageUpgrades.appendChild(b);
       }
     });
@@ -442,10 +524,109 @@
     el.custMoodIcon.innerHTML = `<img src="${moodAsset}" alt="" class="w-5 h-5 ui-icon inline-block" />`;
   }
 
+  function ensureQueueStage() {
+    if (el.customerWrapper) el.customerWrapper.style.zIndex = "10";
+    if (el.queueStage) {
+      el.queueStage.style.zIndex = "0";
+      return true;
+    }
+    const slot = document.getElementById("customer-slot");
+    if (!slot) return false;
+    const existing = document.getElementById("queue-stage");
+    if (existing) {
+      existing.style.zIndex = "0";
+      el.queueStage = existing;
+      return true;
+    }
+    const stageDiv = document.createElement("div");
+    stageDiv.id = "queue-stage";
+    stageDiv.className = "absolute inset-0 z-0 pointer-events-none";
+    stageDiv.style.zIndex = "0";
+    slot.insertBefore(stageDiv, slot.firstChild);
+    el.queueStage = stageDiv;
+    return true;
+  }
+
+  function renderQueue() {
+    if (!ensureQueueStage()) return;
+    const legacyPanel = document.getElementById("queue-panel");
+    if (legacyPanel) legacyPanel.classList.add("hidden");
+
+    const q = state.customerQueue;
+    if (!state.running || state.dayEnded || q.length === 0) {
+      el.queueStage.innerHTML = "";
+      return;
+    }
+
+    // Balanced silhouette slots standing behind the wooden counter (right & left)
+    const slotPresets = [
+      {
+        offsetX: 210,
+        humanH: 290,
+        catH: 185,
+        bottom: 108,
+        catBottom: 132,
+        filter: "brightness(0.32) contrast(1.1) sepia(0.22) drop-shadow(0 6px 8px rgba(24,12,4,0.45))",
+        opacity: 0.86,
+        zIndex: 2
+      },
+      {
+        offsetX: -215,
+        humanH: 275,
+        catH: 175,
+        bottom: 112,
+        catBottom: 134,
+        filter: "brightness(0.26) contrast(1.1) sepia(0.22) drop-shadow(0 5px 7px rgba(24,12,4,0.4))",
+        opacity: 0.78,
+        zIndex: 1
+      }
+    ];
+
+    // 1) Remove ONLY silhouettes that are no longer in the queue (preserves existing DOM & CSS animations!)
+    const activeUids = new Set(q.map(c => String(c.uid)));
+    Array.from(el.queueStage.children).forEach(child => {
+      if (!activeUids.has(child.dataset.uid)) {
+        child.remove();
+      }
+    });
+
+    // 2) Add ONLY newly arrived queued customers without touching existing ones
+    q.forEach((cust, idx) => {
+      const uidStr = String(cust.uid);
+      if (el.queueStage.querySelector(`[data-uid="${uidStr}"]`)) return;
+
+      const slotIdx = typeof cust.queueSlot === "number" ? cust.queueSlot : idx;
+      const p = slotPresets[slotIdx] || slotPresets[0];
+      const h = cust.template.isCat ? p.catH : p.humanH;
+      const btm = cust.template.isCat ? p.catBottom : p.bottom;
+
+      const wrap = document.createElement("div");
+      wrap.dataset.uid = uidStr;
+      wrap.className = "absolute pointer-events-none";
+      wrap.style.left = `calc(50% + ${p.offsetX}px)`;
+      wrap.style.transform = "translateX(-50%)";
+      wrap.style.bottom = `${btm}px`;
+      wrap.style.zIndex = String(p.zIndex);
+
+      wrap.innerHTML = `
+        <div class="customer-enter flex flex-col items-center justify-end" style="height: ${h}px;">
+          <img src="${cust.template.img}" alt="${cust.template.name}"
+               class="h-full w-auto object-contain customer-idle"
+               style="filter: ${p.filter}; opacity: ${p.opacity}; animation-delay: ${slotIdx * 0.6}s;" />
+        </div>
+      `;
+      el.queueStage.appendChild(wrap);
+    });
+  }
+
+  function updateQueuePatienceUI() {
+    // Patience bar hidden on silhouettes for a clean visual
+  }
+
   // ============================================================
   // 7. GAMEPLAY LOGIC
   // ============================================================
-  function spawnCustomer(forcedId = null) {
+  function createCustomerData(forcedId = null) {
     let tpl = null;
     if (forcedId) {
       tpl = CUSTOMERS.find(c => c.id === forcedId) || null;
@@ -454,7 +635,7 @@
       // Weighted selection (Oyen appears more often with catbowl upgrade)
       const pool = [];
       CUSTOMERS.forEach(c => {
-        const weight = c.isCat ? (state.upgrades.catbowl ? 3 : 1) : 4;
+        const weight = c.isCat ? [1, 2, 3, 4][getUpgradeLevel("catbowl")] : 4;
         for (let i = 0; i < weight; i++) pool.push(c);
       });
       tpl = pool[Math.floor(Math.random() * pool.length)];
@@ -470,33 +651,79 @@
 
     const order = [];
     for (let i = 0; i < count; i++) {
+      const evFav = (getCurrentDayEvent().favItems || []).filter(id => inStock.includes(id));
       let pickPool = preferredInStock.length > 0 ? preferredInStock : tpl.prefs;
-      if (Math.random() < 0.25 && inStock.length > 0) pickPool = inStock;
+      if (evFav.length > 0 && Math.random() < 0.4) {
+        pickPool = evFav;
+      } else if (Math.random() < 0.25 && inStock.length > 0) {
+        pickPool = inStock;
+      }
       const pid = pickPool[Math.floor(Math.random() * pickPool.length)];
       order.push(pid);
     }
 
-    const patienceBonus = state.upgrades.lamp ? 1.25 : 1.0;
+    const patienceBonus = [1.0, 1.15, 1.3, 1.5][getUpgradeLevel("lamp")];
     const pMax = tpl.patience * patienceBonus;
     const dialog = tpl.greetings[Math.floor(Math.random() * tpl.greetings.length)];
 
-    state.currentCustomer = {
+    return {
+      uid: ++customerUidCounter,
       template: tpl,
       order,
       dialog,
       patienceMax: pMax,
       patienceLeft: pMax
     };
+  }
+
+  function setActiveCustomer(cust) {
+    state.currentCustomer = cust;
     state.pettedCurrentCat = false;
 
-    // Play entrance animation
     el.customerWrapper.classList.remove("customer-enter", "customer-happy", "customer-shake");
     void el.customerWrapper.offsetWidth;
     el.customerWrapper.classList.add("customer-enter");
 
-    if (tpl.isCat) AudioEngine.sfxMeow();
+    if (cust.template.isCat) AudioEngine.sfxMeow();
     renderCustomer();
     renderTray();
+    renderQueue();
+  }
+
+  function spawnCustomer(forcedId = null) {
+    const cust = createCustomerData(forcedId);
+    if (forcedId || !state.currentCustomer) {
+      setActiveCustomer(cust);
+      return;
+    }
+    if (state.customerQueue.length < MAX_QUEUE_WAIT) {
+      const usedSlots = new Set(state.customerQueue.map(c => c.queueSlot));
+      cust.queueSlot = !usedSlots.has(0) ? 0 : 1;
+      cust._enteredQueue = false;
+      state.customerQueue.push(cust);
+      AudioEngine.playTone(620, 0.07, "sine", 0.05);
+      renderQueue();
+      return;
+    }
+    // Queue is full (1 active + 2 waiting)
+    state.dayStats.missed++;
+    showToast(`${cust.template.name} lewat dulu karena antrean penuh~`, "warn");
+  }
+
+  function advanceQueue() {
+    if (state.customerQueue.length > 0) {
+      const nextCust = state.customerQueue.shift();
+      setActiveCustomer(nextCust);
+      return;
+    }
+    state.currentCustomer = null;
+    state.customerQueue = [];
+    renderCustomer();
+    renderTray();
+    renderQueue();
+    if (state.clockMinutes >= 21 * 60) {
+      finishDay();
+    }
   }
 
   function addToTray(prodId) {
@@ -580,9 +807,10 @@
 
     const speedRatio = c.patienceLeft / c.patienceMax;
     let tip = speedRatio > 0.55 ? 1000 : (speedRatio > 0.3 ? 500 : 0);
-    if (state.upgrades.shelf) tip += 500;
+    tip += [0, 300, 700, 1200][getUpgradeLevel("shelf")];
+    tip += getCurrentDayEvent().tipBonus || 0;
     if (c.template.isCat) {
-      tip += state.upgrades.catbowl ? 3500 : 1500;
+      tip += [1500, 2250, 3750, 6000][getUpgradeLevel("catbowl")];
     }
 
     const earned = baseTotal + tip;
@@ -624,13 +852,7 @@
     const leavingRef = c;
     setTimeout(() => {
       if (state.currentCustomer === leavingRef) {
-        state.currentCustomer = null;
-        state.spawnCooldown = 1.4;
-        renderCustomer();
-        renderTray();
-        if (state.clockMinutes >= 21 * 60) {
-          finishDay();
-        }
+        advanceQueue();
       }
     }, 850);
   }
@@ -640,7 +862,7 @@
     if (!c || !c.template.isCat || state.pettedCurrentCat) return;
     state.pettedCurrentCat = true;
     c.patienceLeft = c.patienceMax;
-    const bonus = state.upgrades.catbowl ? 2000 : 1000;
+    const bonus = [1000, 1500, 2500, 4000][getUpgradeLevel("catbowl")];
     state.money += bonus;
     state.dayStats.revenue += bonus;
     AudioEngine.sfxMeow();
@@ -657,7 +879,6 @@
   // 8. SHOP (KULAKAN & UPGRADES)
   // ============================================================
   function openShop(tab = "restock") {
-    state.paused = true;
     el.modalShop.classList.remove("hidden");
     switchShopTab(tab);
     renderShop();
@@ -665,9 +886,6 @@
 
   function closeShop() {
     el.modalShop.classList.add("hidden");
-    if (!state.dayEnded && el.modalPause.classList.contains("hidden")) {
-      state.paused = false;
-    }
   }
 
   function switchShopTab(tab) {
@@ -693,8 +911,9 @@
     PRODUCTS.forEach(prod => {
       const cur = state.stock[prod.id] || 0;
       const missing = Math.max(0, maxS - cur);
+      const unitCost = getRestockCost(prod);
       const packQty = Math.min(3, missing);
-      const packCost = packQty * prod.cost;
+      const packCost = packQty * unitCost;
 
       const card = document.createElement("div");
       card.className = "bg-[#fffaf0] border-2 border-[#d4ae78] rounded-2xl p-2.5 flex items-center justify-between gap-2";
@@ -704,7 +923,7 @@
           <div class="min-w-0 leading-tight">
             <div class="text-xs sm:text-sm font-black text-[#4a2610] truncate">${prod.name}</div>
             <div class="text-[11px] font-bold text-[#7c4d2b]">Stok: <b>${cur}/${maxS}</b></div>
-            <div class="text-[10px] font-bold text-[#2e7348]">Kulak: ${formatRp(prod.cost)}/pcs</div>
+            <div class="text-[10px] font-bold text-[#2e7348]">Kulak: ${formatRp(unitCost)}/pcs${unitCost < prod.cost ? ` <span class="text-[#c94c38]">(-${[0,10,20,30][getUpgradeLevel("supplier")]}%)</span>` : ""}</div>
           </div>
         </div>
         <button type="button" ${missing === 0 || state.money < packCost ? "disabled" : ""}
@@ -733,47 +952,74 @@
     let totalMissingCost = 0;
     PRODUCTS.forEach(p => {
       const miss = Math.max(0, maxS - (state.stock[p.id] || 0));
-      totalMissingCost += miss * p.cost;
+      totalMissingCost += miss * getRestockCost(p);
     });
     el.btnRestockAll.textContent = totalMissingCost > 0
       ? `Restok Semua (${formatRp(totalMissingCost)})`
       : "Semua Rak Penuh";
     el.btnRestockAll.disabled = totalMissingCost === 0 || state.money < totalMissingCost;
 
-    // Upgrade cards
+    // Upgrade cards (Leveled Lv. 1 -> 3)
     el.shopUpgradeList.innerHTML = "";
+    const rankBanner = document.createElement("div");
+    const totalLv = Object.keys(state.upgrades).reduce((s, k) => s + getUpgradeLevel(k), 0);
+    const maxTotalLv = UPGRADES.reduce((s, u) => s + u.levels.length, 0);
+    rankBanner.className = "sm:col-span-2 bg-[#fff5e2] border border-[#dec194] rounded-xl px-3 py-2 flex items-center justify-between text-xs font-extrabold text-[#4a2610]";
+    rankBanner.innerHTML = `<span>Status: <b class="text-[#2e7348]">${getWarungRank()}</b></span><span class="bg-[#f1d5a5] text-[#6b3a17] px-2.5 py-0.5 rounded-full font-black">Upgrade ${totalLv}/${maxTotalLv}</span>`;
+    el.shopUpgradeList.appendChild(rankBanner);
+
     UPGRADES.forEach(u => {
-      const owned = !!state.upgrades[u.id];
-      const canBuy = !owned && state.money >= u.price;
+      const lv = getUpgradeLevel(u.id);
+      const maxLv = u.levels.length;
+      const isMax = lv >= maxLv;
+      const locked = state.day < (u.unlockDay || 1) && lv === 0;
+      const displayInfo = isMax ? u.levels[maxLv - 1] : u.levels[lv];
+      const canBuy = !isMax && !locked && state.money >= displayInfo.price;
+
+      const pips = Array.from({ length: maxLv }, (_, i) =>
+        `<span class="inline-block w-3.5 h-1.5 rounded-full ${i < lv ? "bg-[#3c8c5c]" : "bg-[#dfc397]"}"></span>`
+      ).join("");
+
       const card = document.createElement("div");
       card.className = `rounded-2xl p-3 border-2 flex flex-col justify-between gap-2 ${
-        owned ? "bg-[#e7f7ec] border-[#3c8c5c]" : "bg-[#fffaf0] border-[#d4ae78]"
+        isMax
+          ? "bg-[#e7f7ec] border-[#3c8c5c]"
+          : locked
+            ? "bg-[#f4ead7] border-[#d4ae78] opacity-75"
+            : "bg-[#fffaf0] border-[#d4ae78]"
       }`;
       card.innerHTML = `
         <div class="flex items-start gap-2.5">
           <div class="bg-[#f5e1be] p-1.5 rounded-xl border border-[#d4ae78] shrink-0"><img src="${u.iconImg}" alt="" class="w-8 h-8 ui-icon" /></div>
-          <div>
-            <div class="text-xs sm:text-sm font-black text-[#4a2610]">${u.name}</div>
-            <p class="text-[11px] font-bold text-[#6e4122] leading-snug mt-0.5">${u.desc}</p>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-black uppercase tracking-wider text-[#8c5832]">${u.category}</span>
+              <span class="text-[10px] font-black px-1.5 py-0.5 rounded-full ${isMax ? "bg-[#3c8c5c] text-white" : "bg-[#f1d5a5] text-[#6b3a17]"}">Lv.${lv}/${maxLv}</span>
+            </div>
+            <div class="text-xs sm:text-sm font-black text-[#4a2610] leading-tight mt-0.5">${displayInfo.name}</div>
+            <div class="flex items-center gap-1 mt-1">${pips}</div>
+            <p class="text-[11px] font-bold text-[#6e4122] leading-snug mt-1">${displayInfo.desc}</p>
           </div>
         </div>
-        <button type="button" ${owned || !canBuy ? "disabled" : ""}
+        <button type="button" ${!canBuy ? "disabled" : ""}
           class="w-full py-1.5 rounded-xl font-black text-xs border transition ${
-            owned
+            isMax
               ? "bg-[#3c8c5c] text-white border-[#1e4d31] opacity-90 cursor-default"
-              : "bg-[#e59f24] hover:bg-[#f0ad34] disabled:opacity-45 disabled:cursor-not-allowed text-[#3a200c] border-[#6b3c0b]"
+              : locked
+                ? "bg-[#d9c3a0] text-[#6e4122] border-[#b59469] cursor-not-allowed"
+                : "bg-[#e59f24] hover:bg-[#f0ad34] disabled:opacity-45 disabled:cursor-not-allowed text-[#3a200c] border-[#6b3c0b]"
           }">
-          ${owned ? "✓ Sudah Terpasang" : `Beli — ${formatRp(u.price)}`}
+          ${isMax ? "✓ Level Maksimal" : locked ? `Terbuka di Hari ${u.unlockDay}` : `Upgrade Lv.${lv + 1} — ${formatRp(displayInfo.price)}`}
         </button>
       `;
 
       const btn = card.querySelector("button");
       btn.addEventListener("click", () => {
-        if (owned || state.money < u.price) return;
-        state.money -= u.price;
-        state.upgrades[u.id] = true;
+        if (isMax || locked || state.money < displayInfo.price) return;
+        state.money -= displayInfo.price;
+        state.upgrades[u.id] = lv + 1;
         AudioEngine.sfxUpgrade();
-        showToast(`${u.name} berhasil dipasang!`, "good");
+        showToast(`${displayInfo.name} (Lv.${lv + 1}) terpasang!`, "good");
         saveProgress();
         renderHud();
         renderShelves();
@@ -792,15 +1038,18 @@
       state.day = 1;
       state.money = 30000;
       state.stock = { mie: 8, teh: 8, kopi: 8, kerupuk: 8, telur: 6, chiki: 8 };
-      state.upgrades = { lamp: false, fridge: false, shelf: false, catbowl: false };
+      state.upgrades = normalizeUpgrades();
+      state.weekStats = { totalServed: 0, totalRevenue: 0, starSum: 0, daysCompleted: 0 };
+      state.endingShown = false;
     }
     state.clockMinutes = 7 * 60;
     state.running = true;
     state.paused = false;
     state.dayEnded = false;
     state.currentCustomer = null;
+    state.customerQueue = [];
     state.tray = [];
-    state.spawnCooldown = 0.8;
+    state.arrivalTimer = 1.2;
     state.dayStats = { served: 0, missed: 0, revenue: 0, cost: 0 };
 
     el.modalStart.classList.add("hidden");
@@ -811,11 +1060,19 @@
     renderShelves();
     renderTray();
     renderCustomer();
+    renderQueue();
 
     if (mainInterval) clearInterval(mainInterval);
     lastTick = performance.now();
     mainInterval = setInterval(gameTick, 100);
-    showToast(`☀️ Hari ${state.day} dimulai! Selamat berjualan.`, "good");
+    const todayEv = getCurrentDayEvent();
+    showToast(`☀️ ${todayEv.title} — ${todayEv.desc}`, "good");
+    if (getUpgradeLevel("catbowl") >= 3) {
+      state.money += 3000;
+      state.dayStats.revenue += 3000;
+      renderHud();
+      setTimeout(() => showToast("🐾 Oyen bawa koin hoki pagi +Rp 3.000!", "good"), 900);
+    }
   }
 
   function finishDay() {
@@ -824,7 +1081,9 @@
     state.paused = true;
     clearTray();
     state.currentCustomer = null;
+    state.customerQueue = [];
     renderCustomer();
+    renderQueue();
 
     const totalAttempt = state.dayStats.served + state.dayStats.missed;
     const ratio = totalAttempt > 0 ? state.dayStats.served / totalAttempt : 1;
@@ -843,10 +1102,49 @@
     ).join("");
     el.recapNextNum.textContent = String(state.day + 1);
 
+    state.weekStats.totalServed += state.dayStats.served;
+    state.weekStats.totalRevenue += state.dayStats.revenue;
+    state.weekStats.starSum += starsCount;
+    state.weekStats.daysCompleted++;
+
+    const reachedWeekEnding = state.day === 7 && !state.endingShown;
+    if (reachedWeekEnding) state.endingShown = true;
+
     state.day++;
     saveProgress();
     showScene("rest");
-    el.modalRecap.classList.remove("hidden");
+    if (reachedWeekEnding) {
+      showEndingModal();
+    } else {
+      el.modalRecap.classList.remove("hidden");
+    }
+  }
+
+  function showEndingModal() {
+    if (!el.modalEnding) {
+      el.modalRecap.classList.remove("hidden");
+      return;
+    }
+    const daysDone = Math.max(1, state.weekStats.daysCompleted);
+    const avgStars = state.weekStats.starSum / daysDone;
+    const totalLv = Object.keys(state.upgrades).reduce((s, k) => s + getUpgradeLevel(k), 0);
+
+    let ending = ENDINGS.cozy;
+    if (totalLv >= 10 && avgStars >= 4) {
+      ending = ENDINGS.legend;
+    } else if (totalLv >= 5 && avgStars >= 3) {
+      ending = ENDINGS.trusted;
+    }
+
+    el.endingBadge.textContent = ending.badge;
+    el.endingTitle.textContent = ending.title;
+    el.endingStory.textContent = ending.story;
+    el.endingServed.textContent = `${state.weekStats.totalServed} orang`;
+    el.endingRevenue.textContent = formatRp(state.weekStats.totalRevenue);
+    el.endingStars.textContent = `${avgStars.toFixed(1)} ★`;
+    el.endingRank.textContent = getWarungRank();
+    el.modalEnding.classList.remove("hidden");
+    AudioEngine.sfxUpgrade();
   }
 
   function gameTick() {
@@ -856,29 +1154,55 @@
 
     if (!state.running || state.paused || state.dayEnded) return;
 
+    // Advance clock smoothly (~7.5 game mins/sec -> calm 10-minute ticks every ~1.35s)
     if (!state.freezeTime) {
       state.clockMinutes += dt * 5.0;
     }
     renderHud();
 
-    // If past 21:00 and no customer at counter, close the warung
-    if (state.clockMinutes >= 21 * 60 && !state.currentCustomer) {
+    // If past 21:00 and counter + queue are empty, close the warung
+    if (state.clockMinutes >= 21 * 60 && !state.currentCustomer && state.customerQueue.length === 0) {
       finishDay();
       return;
     }
 
-    // Spawn next customer if counter is open and before closing time
-    if (!state.currentCustomer) {
-      if (state.clockMinutes < 20 * 60 + 35) {
-        state.spawnCooldown -= dt;
-        if (state.spawnCooldown <= 0) {
-          spawnCustomer();
-        }
+    // Independent customer arrival timer (creates natural queue when busy, breather when fast)
+    if (!state.freezeTime && state.clockMinutes < 20 * 60 + 35) {
+      state.arrivalTimer -= dt;
+      if (state.arrivalTimer <= 0) {
+        spawnCustomer();
+        state.arrivalTimer = getNextArrivalInterval();
       }
-      return;
     }
 
-    // Drain customer patience gently (paused when clock is frozen in debug)
+    // Drain patience gently (30% speed) for queued customers
+    if (!state.freezeTime && state.customerQueue.length > 0) {
+      let queueChanged = false;
+      for (let i = state.customerQueue.length - 1; i >= 0; i--) {
+        state.customerQueue[i].patienceLeft -= dt * 0.3;
+        if (state.customerQueue[i].patienceLeft <= 0) {
+          const leftName = state.customerQueue[i].template.name;
+          state.customerQueue.splice(i, 1);
+          state.dayStats.missed++;
+          AudioEngine.sfxWrong();
+          showToast(`${leftName} batal ngantre karena kelamaan~`, "warn");
+          queueChanged = true;
+        }
+      }
+      if (queueChanged) {
+        renderQueue();
+      } else {
+        updateQueuePatienceUI();
+      }
+      if (queueChanged && !state.currentCustomer && state.clockMinutes >= 21 * 60 && state.customerQueue.length === 0) {
+        finishDay();
+        return;
+      }
+    }
+
+    if (!state.currentCustomer) return;
+
+    // Drain active customer patience (paused when clock is frozen in debug)
     if (!state.freezeTime) {
       state.currentCustomer.patienceLeft -= dt;
     }
@@ -890,10 +1214,7 @@
       AudioEngine.sfxWrong();
       showToast(`${leftName} pamit duluan karena kelamaan nunggu~`, "warn");
       clearTray();
-      state.currentCustomer = null;
-      state.spawnCooldown = 1.6;
-      renderCustomer();
-      renderTray();
+      advanceQueue();
     }
   }
 
@@ -908,6 +1229,7 @@
     AudioEngine,
     loadSavedProgress,
     saveProgress,
+    normalizeUpgrades,
     startDay,
     transitionScene,
     showScene,
@@ -928,8 +1250,13 @@
     el.modalPause.classList.add("hidden");
     el.modalShop.classList.add("hidden");
     el.modalRecap.classList.add("hidden");
+    if (el.modalEnding) el.modalEnding.classList.add("hidden");
     el.panelDebug.classList.add("hidden");
     if (el.fxLayer) el.fxLayer.innerHTML = "";
+    if (sceneName === "home") {
+      state.customerQueue = [];
+      renderQueue();
+    }
 
     const scene = window.WarungScenes && window.WarungScenes[sceneName];
     if (scene && typeof scene.enter === "function") {
@@ -972,7 +1299,7 @@
     const maxS = getMaxStock();
     let cost = 0;
     PRODUCTS.forEach(p => {
-      cost += Math.max(0, maxS - (state.stock[p.id] || 0)) * p.cost;
+      cost += Math.max(0, maxS - (state.stock[p.id] || 0)) * getRestockCost(p);
     });
     if (cost <= 0 || state.money < cost) return;
     state.money -= cost;
@@ -1001,7 +1328,7 @@
 
   el.btnResume.addEventListener("click", () => {
     el.modalPause.classList.add("hidden");
-    if (el.modalShop.classList.contains("hidden")) state.paused = false;
+    state.paused = false;
   });
 
   function syncAudioUI(muted) {
@@ -1150,6 +1477,8 @@
   el.dbgSpawnBocil.addEventListener("click", () => debugSpawn("bocil"));
   el.dbgSpawnOjol.addEventListener("click", () => debugSpawn("ojol"));
   el.dbgSpawnKucing.addEventListener("click", () => debugSpawn("kucing"));
+  el.dbgSpawnPakrt?.addEventListener("click", () => debugSpawn("pakrt"));
+  el.dbgSpawnKost?.addEventListener("click", () => debugSpawn("kost"));
 
   el.dbgAddMoney.addEventListener("click", () => {
     state.money += 50000;
@@ -1172,7 +1501,7 @@
   });
 
   el.dbgUnlockAll.addEventListener("click", () => {
-    UPGRADES.forEach(u => { state.upgrades[u.id] = true; });
+    UPGRADES.forEach(u => { state.upgrades[u.id] = u.levels.length; });
     AudioEngine.sfxUpgrade();
     saveProgress();
     renderHud();
@@ -1181,7 +1510,33 @@
     showToast("Debug: Semua upgrade aktif!", "good");
   });
 
+  el.dbgTriggerEnding?.addEventListener("click", () => {
+    el.panelDebug.classList.add("hidden");
+    state.paused = true;
+    showEndingModal();
+  });
+
+  el.btnEndingHome?.addEventListener("click", () => {
+    AudioEngine.sfxPick();
+    el.modalEnding.classList.add("hidden");
+    saveProgress();
+    transitionScene(() => showScene("home"));
+  });
+
+  el.btnEndingEndless?.addEventListener("click", () => {
+    AudioEngine.sfxPick();
+    el.modalEnding.classList.add("hidden");
+    if (state.day <= 7) state.day = 8;
+    state.endingShown = true;
+    saveProgress();
+    transitionScene(() => startDay(false));
+  });
+
   window.addEventListener("keydown", (e) => {
+    if (!el.modalShop.classList.contains("hidden")) {
+      if (e.key === "Escape") closeShop();
+      return;
+    }
     if (!state.running || state.paused || state.dayEnded) return;
     if (e.key >= "1" && e.key <= "6") {
       const prod = PRODUCTS[Number(e.key) - 1];

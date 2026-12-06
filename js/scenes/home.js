@@ -3,7 +3,7 @@
 
   window.WarungScenes.home = {
     init(ctx) {
-      const { el, state, AudioEngine, loadSavedProgress, saveProgress, startDay, transitionScene, showScene } = ctx;
+      const { el, state, AudioEngine, loadSavedProgress, saveProgress, normalizeUpgrades, startDay, transitionScene, showScene } = ctx;
 
       function tryFullscreen() {
         const elRoot = document.documentElement;
@@ -46,7 +46,9 @@
           state.day = saved.day || 1;
           state.money = typeof saved.money === "number" ? saved.money : 30000;
           state.stock = Object.assign({ mie: 8, teh: 8, kopi: 8, kerupuk: 8, telur: 6, chiki: 8 }, saved.stock || {});
-          state.upgrades = Object.assign({ lamp: false, fridge: false, shelf: false, catbowl: false }, saved.upgrades || {});
+          state.upgrades = normalizeUpgrades(saved.upgrades);
+          state.weekStats = Object.assign({ totalServed: 0, totalRevenue: 0, starSum: 0, daysCompleted: 0 }, saved.weekStats || {});
+          state.endingShown = Boolean(saved.endingShown);
         }
         transitionScene(() => startDay(false));
       });

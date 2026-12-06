@@ -77,7 +77,8 @@
 
     <!-- LAYER 2: Customer Sprite Standing BEHIND the Wooden Counter (Exact 1280x720 coords) -->
     <div id="customer-slot" class="absolute inset-0 z-10 flex items-end justify-center pointer-events-none overflow-hidden">
-      <div id="customer-wrapper" class="relative flex flex-col items-center justify-end h-[360px] mb-[92px] opacity-0 transition-opacity duration-300">
+      <div id="queue-stage" class="absolute inset-0 z-0 pointer-events-none"></div>
+      <div id="customer-wrapper" class="relative z-10 flex flex-col items-center justify-end h-[360px] mb-[92px] opacity-0 transition-opacity duration-300">
         <img id="customer-sprite"
              data-asset="chars.ibu"
              alt="Pelanggan"
@@ -328,12 +329,12 @@
 
     <!-- How-To-Play & Character Guide Sub-Modal -->
     <div id="modal-howto" class="hidden absolute inset-0 z-30 flex items-center justify-center p-6 bg-[#1c0e05]/70 backdrop-blur-sm">
-      <div class="cream-card rounded-3xl max-w-xl w-full p-6 text-center relative">
+      <div class="cream-card rounded-3xl max-w-2xl w-full p-6 text-center relative">
         <button id="btn-close-howto" type="button" class="absolute top-4 right-4 bg-[#4a2812] hover:bg-[#613619] text-white font-black text-sm w-8 h-8 rounded-full border border-[#d9a773]/40">✕</button>
         <h2 class="text-2xl font-black text-[#4a2610] mb-1">Cara Main & Tetangga Komplek</h2>
         <p class="text-xs font-bold text-[#7c4d2b] mb-4">Layani pesanan tetangga dengan cepat dan ramah dari pukul 07:00 hingga 21:00!</p>
 
-        <div class="grid grid-cols-4 gap-2 bg-[#f2dfc0] border border-[#d4ae78] rounded-2xl p-3 mb-4">
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 bg-[#f2dfc0] border border-[#d4ae78] rounded-2xl p-3 mb-4">
           <div class="flex flex-col items-center">
             <img data-asset="chars.ibu" alt="Bu Sari" class="h-20 w-auto object-contain sprite-shadow" />
             <span class="text-xs font-black text-[#4a2610] mt-1">Bu Sari</span>
@@ -353,6 +354,16 @@
             <img data-asset="chars.kucing" alt="Oyen" class="h-16 w-auto object-contain sprite-shadow" />
             <span class="text-xs font-black text-[#4a2610] mt-1">Oyen</span>
             <span class="text-[10px] font-bold text-[#7c4d2b]">Kucing Hoki</span>
+          </div>
+          <div class="flex flex-col items-center">
+            <img data-asset="chars.pakrt" alt="Pak Budi" class="h-20 w-auto object-contain sprite-shadow" />
+            <span class="text-xs font-black text-[#4a2610] mt-1">Pak Budi</span>
+            <span class="text-[10px] font-bold text-[#7c4d2b]">Pak RT Ronda</span>
+          </div>
+          <div class="flex flex-col items-center">
+            <img data-asset="chars.kost" alt="Mbak Rina" class="h-20 w-auto object-contain sprite-shadow" />
+            <span class="text-xs font-black text-[#4a2610] mt-1">Mbak Rina</span>
+            <span class="text-[10px] font-bold text-[#7c4d2b]">Anak Kost</span>
           </div>
         </div>
 
@@ -515,6 +526,8 @@
           <button id="dbg-spawn-bocil" type="button" class="bg-[#fff8ec] hover:bg-[#f6e4c1] border border-[#c9a374] rounded-lg py-1.5 font-extrabold text-[#4a2610]">👦 Raka (SD)</button>
           <button id="dbg-spawn-ojol" type="button" class="bg-[#fff8ec] hover:bg-[#f6e4c1] border border-[#c9a374] rounded-lg py-1.5 font-extrabold text-[#4a2610]">🛵 Bang Dimas</button>
           <button id="dbg-spawn-kucing" type="button" class="bg-[#fff8ec] hover:bg-[#f6e4c1] border border-[#c9a374] rounded-lg py-1.5 font-extrabold text-[#4a2610]">🐱 Oyen</button>
+          <button id="dbg-spawn-pakrt" type="button" class="bg-[#fff8ec] hover:bg-[#f6e4c1] border border-[#c9a374] rounded-lg py-1.5 font-extrabold text-[#4a2610]">👴 Pak Budi</button>
+          <button id="dbg-spawn-kost" type="button" class="bg-[#fff8ec] hover:bg-[#f6e4c1] border border-[#c9a374] rounded-lg py-1.5 font-extrabold text-[#4a2610]">👧 Mbak Rina</button>
         </div>
       </div>
 
@@ -526,6 +539,51 @@
           <button id="dbg-fill-stock" type="button" class="bg-[#e3f5e8] hover:bg-[#d2edd9] border border-[#3c8c5c] rounded-lg py-1.5 font-extrabold text-[#1e5c35]">📦 Isi Stok</button>
         </div>
         <button id="dbg-unlock-all" type="button" class="mt-1.5 w-full bg-[#fcecc8] hover:bg-[#f7dfab] border border-[#c48b28] rounded-lg py-1.5 font-extrabold text-[#5c3608]">✨ Buka Semua Upgrade</button>
+        <button id="dbg-trigger-ending" type="button" class="mt-1.5 w-full bg-[#e8dff8] hover:bg-[#dcd0f2] border border-[#7c5cb8] rounded-lg py-1.5 font-extrabold text-[#3c246b]">🏆 Tes Layar Ending</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7-DAY ENDING MODAL -->
+  <div id="modal-ending" class="hidden absolute inset-0 z-[75] flex items-center justify-center p-4 bg-[#1c0e05]/80 backdrop-blur-sm">
+    <div class="cream-card rounded-3xl max-w-lg w-full overflow-hidden text-center shadow-2xl">
+      <div class="wood-panel px-5 py-3.5 flex items-center justify-center gap-2 text-[#fff8ec]">
+        <img data-asset="ui.star" alt="" class="w-6 h-6 ui-icon" />
+        <span id="ending-badge" class="text-xs font-black uppercase tracking-widest bg-[#e59f24] text-[#3a200c] px-3 py-0.5 rounded-full">Best Ending</span>
+        <img data-asset="ui.star" alt="" class="w-6 h-6 ui-icon" />
+      </div>
+
+      <div class="p-5 sm:p-6">
+        <h2 id="ending-title" class="text-2xl sm:text-3xl font-black text-[#4a2610] leading-tight">Warung Legenda Komplek</h2>
+        <p id="ending-story" class="text-xs sm:text-sm font-bold text-[#6e4122] leading-relaxed mt-2 mb-4"></p>
+
+        <div class="bg-[#fff9ee] border-2 border-[#dfc397] rounded-2xl p-3.5 space-y-2 text-xs sm:text-sm font-bold text-[#4a2b16] mb-5">
+          <div class="flex justify-between">
+            <span>Total Pelanggan (7 Hari)</span>
+            <span id="ending-served" class="font-black text-[#2d6b43]">0 orang</span>
+          </div>
+          <div class="flex justify-between">
+            <span>Total Omzet Seminggu</span>
+            <span id="ending-revenue" class="font-black text-[#2d6b43]">Rp 0</span>
+          </div>
+          <div class="flex justify-between">
+            <span>Rata-rata Kepuasan</span>
+            <span id="ending-stars" class="font-black text-[#b56c0d]">5.0 ★</span>
+          </div>
+          <div class="border-t border-dashed border-[#c9a87a] pt-2 flex justify-between">
+            <span>Status Akhir Warung</span>
+            <span id="ending-rank" class="font-black text-[#4a2610]">Warung Pemula</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-ending-home" type="button" class="sm:flex-1 bg-[#fff6e5] hover:bg-[#f7e7cb] text-[#4a2610] font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#7b4b2a] transition">
+            Kembali ke Beranda
+          </button>
+          <button id="btn-ending-endless" type="button" class="sm:flex-1 bg-[#3c8c5c] hover:bg-[#46a16a] text-white font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#1e4d31] shadow transition">
+            Lanjut Endless (Hari 8+)
+          </button>
+        </div>
       </div>
     </div>
   </div>

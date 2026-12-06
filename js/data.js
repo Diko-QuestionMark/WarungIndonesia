@@ -1,4 +1,4 @@
-  // ============================================================
+// ============================================================
   // 1. REAL GENERATED ASSET MANIFEST
   // ============================================================
   const ASSETS = {
@@ -55,31 +55,69 @@
   const UPGRADES = [
     {
       id: "lamp",
-      name: "Lampu Gantung Hangat",
+      category: "Suasana Warung",
       iconImg: ASSETS.ui.lamp,
-      price: 25000,
-      desc: "Suasana warung makin adem, kesabaran pelanggan +25%."
+      unlockDay: 1,
+      levels: [
+        { name: "Lampu Gantung Hangat", price: 20000, desc: "Suasana warung lebih adem, kesabaran pelanggan +15%." },
+        { name: "Kipas Angin Dinding",  price: 55000, desc: "Warung makin nyaman, kesabaran pelanggan +30%." },
+        { name: "Lampu Hias & Radio",   price: 110000, desc: "Betah nongkrong lama! Kesabaran pelanggan +50%." }
+      ]
     },
     {
       id: "fridge",
-      name: "Kulkas Minuman Dingin",
+      category: "Pendingin Minuman",
       iconImg: ASSETS.items.teh,
-      price: 35000,
-      desc: "Teh Botol & Kopi makin laris (+Rp 1.500 tiap porsi)."
+      unlockDay: 1,
+      levels: [
+        { name: "Termos Es Batu",   price: 30000, desc: "Teh Botol & Kopi makin seger (+Rp 1.000/porsi)." },
+        { name: "Kulkas Mini",      price: 70000, desc: "Minuman dingin favorit warga (+Rp 2.500/porsi)." },
+        { name: "Showcase Dingin",  price: 140000, desc: "Tampilan premium! Minuman +Rp 4.500/porsi." }
+      ]
     },
     {
       id: "shelf",
-      name: "Rak Jajanan Ekstra",
+      category: "Rak & Etalase",
       iconImg: ASSETS.ui.box,
-      price: 45000,
-      desc: "Kapasitas stok tiap barang naik jadi 14 & bonus +Rp 500/transaksi."
+      unlockDay: 1,
+      levels: [
+        { name: "Rak Kayu Tambahan", price: 25000, desc: "Kapasitas stok naik jadi 12 & bonus tip +Rp 300." },
+        { name: "Rak Besi Bertingkat", price: 65000, desc: "Kapasitas stok naik jadi 16 & bonus tip +Rp 700." },
+        { name: "Etalase Kaca Rapi", price: 130000, desc: "Kapasitas stok naik jadi 22 & bonus tip +Rp 1.200." }
+      ]
     },
     {
       id: "catbowl",
-      name: "Mangkok Makan Oyen",
+      category: "Pojok Oyen",
       iconImg: ASSETS.ui.paw,
-      price: 30000,
-      desc: "Oyen si Kucing Oren lebih sering mampir & kasih koin hoki 2x!"
+      unlockDay: 1,
+      levels: [
+        { name: "Mangkok Makan Oyen", price: 25000, desc: "Oyen makin betah mampir & koin hoki 1,5x!" },
+        { name: "Kardus Empuk Oyen",  price: 60000, desc: "Oyen makin sering mampir & koin hoki 2,5x!" },
+        { name: "Rumah Kucing Eksklusif", price: 125000, desc: "Koin hoki Oyen 4x + bonus hoki +Rp 3.000 tiap pagi!" }
+      ]
+    },
+    {
+      id: "supplier",
+      category: "Agen Grosir",
+      iconImg: ASSETS.ui.money,
+      unlockDay: 2,
+      levels: [
+        { name: "Kenalan Sales",  price: 35000, desc: "Diskon biaya kulakan semua barang -10%." },
+        { name: "Member Grosir",  price: 80000, desc: "Diskon biaya kulakan semua barang -20%." },
+        { name: "Mitra Utama",    price: 150000, desc: "Harga tangan pertama! Diskon kulakan -30%." }
+      ]
+    },
+    {
+      id: "promo",
+      category: "Spanduk & Promo",
+      iconImg: ASSETS.ui.star,
+      unlockDay: 3,
+      levels: [
+        { name: "Papan Tulis Promo", price: 40000, desc: "Pelanggan datang 20% lebih cepat." },
+        { name: "Spanduk Warung",    price: 85000, desc: "Makin dilirik tetangga! Pelanggan 35% lebih cepat." },
+        { name: "Neon Box Pojok",    price: 160000, desc: "Rame terus! Pelanggan datang 50% lebih cepat." }
+      ]
     }
   ];
 
@@ -199,3 +237,81 @@
     }
   ];
 
+  const DAY_NAMES = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+
+  const DAY_EVENTS = [
+    {
+      id: "normal",
+      title: "Senin Pemanasan",
+      desc: "Ibu nitip warung seminggu! Hari pertama santai dulu.",
+      favItems: [],
+      tipBonus: 0,
+      speedMult: 1.05
+    },
+    {
+      id: "steady",
+      title: "Selasa Santai",
+      desc: "Tetangga makin kenal warungmu, pesanan bisa sampai 3 barang.",
+      favItems: [],
+      tipBonus: 0,
+      speedMult: 1.0
+    },
+    {
+      id: "hot",
+      title: "Rabu Panas Terik",
+      desc: "Cuaca terik! Teh Botol & Kopi laris manis hari ini.",
+      favItems: ["teh", "kopi"],
+      tipBonus: 300,
+      speedMult: 0.95
+    },
+    {
+      id: "rain",
+      title: "Kamis Sore Gerimis",
+      desc: "Udara adem, warga cari Mi Goreng & Kopi hangat!",
+      favItems: ["mie", "kopi"],
+      tipBonus: 300,
+      speedMult: 1.0
+    },
+    {
+      id: "payday",
+      title: "Jumat Tanggal Muda",
+      desc: "Baru gajian & uang jajan utuh—tip pelanggan +Rp 500!",
+      favItems: ["chiki", "kerupuk", "mie"],
+      tipBonus: 500,
+      speedMult: 0.92
+    },
+    {
+      id: "prep",
+      title: "Sabtu Persiapan Syukuran",
+      desc: "Warga borong bahan dapur buat acara besok, antrean agak rapat!",
+      favItems: ["telur", "mie", "kerupuk"],
+      tipBonus: 400,
+      speedMult: 0.85
+    },
+    {
+      id: "festival",
+      title: "Minggu Syukuran Komplek!",
+      desc: "Hari puncak! Warung super ramai & penuh tip hangat.",
+      favItems: ["teh", "kopi", "mie", "kerupuk"],
+      tipBonus: 700,
+      speedMult: 0.8
+    }
+  ];
+
+  const ENDINGS = {
+    legend: {
+      badge: "Best Ending",
+      title: "Warung Legenda Komplek",
+      story: "Ibu pulang kampung dan kaget melihat Warung Pojok makin rapi, lengkap, dan ramai! Pak Budi bahkan menobatkan warungmu sebagai Warung Terfavorit RT, dan Oyen resmi jadi mandor kehormatan di depan meja kasir."
+    },
+    trusted: {
+      badge: "Good Ending",
+      title: "Warung Andalan Tetangga",
+      story: "Acara Syukuran Komplek hari Minggu berjalan meriah! Ibu bangga banget kamu berhasil menjaga warung seminggu penuh dengan pelayanan ramah dan stok yang selalu siap."
+    },
+    cozy: {
+      badge: "Cozy Ending",
+      title: "Warung Santai yang Hangat",
+      story: "Seminggu menjaga Warung Pojok akhirnya selesai! Meski warung masih sederhana dan sempat kewalahan saat ramai, semua tetangga tetap betah mampir karena suasana warungmu yang hangat dan akrab."
+    }
+  };
