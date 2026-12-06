@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/ui/icon-192.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=14" />
 </head>
 <body id="viewport-shell" class="w-screen h-[100dvh] overflow-hidden flex items-center justify-center select-none">
   <div id="game-frame" class="bg-[#2b1a10]">
@@ -312,7 +312,7 @@
   </div>
 
   <!-- KULAKAN & UPGRADE MODAL -->
-  <div id="modal-shop" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-[#1c0e05]/70 backdrop-blur-sm">
+  <div id="modal-shop" class="hidden absolute inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-[#1c0e05]/70 backdrop-blur-sm">
     <div class="cream-card rounded-3xl max-w-2xl w-full max-h-[630px] flex flex-col overflow-hidden">
       <div class="wood-panel px-4 py-3 flex items-center justify-between text-[#fff8ec]">
         <div class="flex items-center gap-2">
@@ -464,7 +464,7 @@
   </div>
 
   <!-- PAUSE OVERLAY -->
-  <div id="modal-pause" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-[#1c0e05]/70 backdrop-blur-sm">
+  <div id="modal-pause" class="hidden absolute inset-0 z-[60] flex items-center justify-center p-4 bg-[#1c0e05]/70 backdrop-blur-sm">
     <div class="cream-card rounded-3xl max-w-xs w-full p-5 text-center">
       <div class="text-3xl mb-1">☕</div>
       <h2 class="text-xl font-black text-[#4a2610] mb-1">Istirahat Sebentar</h2>
@@ -493,7 +493,7 @@
   <script defer src="js/scenes/home.js"></script>
   <script defer src="js/scenes/warung.js"></script>
   <script defer src="js/scenes/rest.js"></script>
-  <script defer src="js/game.js?v=11"></script>
+  <script defer src="js/game.js?v=14"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       window.addEventListener("load", () => {
