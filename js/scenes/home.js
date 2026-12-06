@@ -5,13 +5,22 @@
     init(ctx) {
       const { el, state, AudioEngine, loadSavedProgress, saveProgress, startDay, transitionScene, showScene } = ctx;
 
+      function tryFullscreen() {
+        const elRoot = document.documentElement;
+        if (!document.fullscreenElement && elRoot.requestFullscreen) {
+          elRoot.requestFullscreen().catch(() => {});
+        }
+      }
+
       el.btnStartGame.addEventListener("click", () => {
         AudioEngine.init();
+        tryFullscreen();
         transitionScene(() => startDay(true));
       });
 
       el.btnContinueGame.addEventListener("click", () => {
         AudioEngine.init();
+        tryFullscreen();
         const saved = loadSavedProgress();
         if (saved) {
           state.day = saved.day || 1;
