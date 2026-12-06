@@ -456,4 +456,9 @@ body {
     height: 100% !important;
     max-height: 100% !important;
   }
+
+  #modal-start > div.relative.z-20 {
+    zoom: 1.15;
+    padding-left: max(3rem, calc(1.5rem + env(safe-area-inset-left, 0px))) !important;
+  }
 }

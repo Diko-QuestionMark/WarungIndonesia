@@ -13,6 +13,26 @@
       }
 
       el.btnStartGame.addEventListener("click", () => {
+        AudioEngine.sfxPick();
+        const saved = loadSavedProgress();
+        if (saved && saved.day && saved.day >= 1) {
+          el.confirmNewDayNum.textContent = String(saved.day);
+          el.modalConfirmNew.classList.remove("hidden");
+          return;
+        }
+        AudioEngine.init();
+        tryFullscreen();
+        transitionScene(() => startDay(true));
+      });
+
+      el.btnCancelNew.addEventListener("click", () => {
+        AudioEngine.sfxPick();
+        el.modalConfirmNew.classList.add("hidden");
+      });
+
+      el.btnConfirmNew.addEventListener("click", () => {
+        AudioEngine.sfxPick();
+        el.modalConfirmNew.classList.add("hidden");
         AudioEngine.init();
         tryFullscreen();
         transitionScene(() => startDay(true));

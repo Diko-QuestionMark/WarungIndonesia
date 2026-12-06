@@ -4,6 +4,7 @@
   const AudioEngine = {
     ctx: null,
     muted: false,
+    volume: 1,
     bgmTimer: null,
     step: 0,
     init() {
@@ -16,20 +17,30 @@
       }
       this.startBgm();
     },
+    setVolume(v) {
+      const clamped = Math.max(0, Math.min(1, Number(v)));
+      this.volume = clamped;
+      this.muted = clamped === 0;
+      if (!this.muted) this.init();
+      return this.volume;
+    },
     toggle() {
       this.muted = !this.muted;
-      if (!this.muted) this.init();
+      if (!this.muted) {
+        if (this.volume === 0) this.volume = 0.8;
+        this.init();
+      }
       return this.muted;
     },
     playTone(freq, dur, type = "sine", vol = 0.08, delay = 0) {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime + delay;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+      gain.gain.linearRampToValueAtTime(vol * this.volume, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
@@ -54,7 +65,7 @@
       this.playTone(195, 0.18, "sawtooth", 0.045, 0.1);
     },
     sfxMeow() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -63,7 +74,7 @@
       osc.frequency.exponentialRampToValueAtTime(840, now + 0.11);
       osc.frequency.exponentialRampToValueAtTime(510, now + 0.34);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.09, now + 0.05);
+      gain.gain.linearRampToValueAtTime(0.09 * this.volume, now + 0.05);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
       osc.connect(gain);
       gain.connect(this.ctx.destination);

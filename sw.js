@@ -1,4 +1,4 @@
-const CACHE_NAME = "warung-pojok-v14";
+const CACHE_NAME = "warung-pojok-v22";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -10,7 +10,7 @@ const ASSETS_TO_CACHE = [
   "./js/scenes/warung.js",
   "./js/scenes/rest.js",
   "./js/game.js",
-  "./assets/rest_room.jpg",
+  "./assets/bg/rest_room.jpg",
   "./assets/chars/pakrt.png",
   "./assets/chars/kost.png",
   "./assets/ui/heart.png",

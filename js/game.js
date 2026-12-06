@@ -123,12 +123,21 @@
     btnStartGame: document.getElementById("btn-start-game"),
     btnContinueGame: document.getElementById("btn-continue-game"),
     savedDayNum: document.getElementById("saved-day-num"),
-    btnHowToPlay: document.getElementById("btn-how-to-play"),
+    modalConfirmNew: document.getElementById("modal-confirm-new"),
+    confirmNewDayNum: document.getElementById("confirm-new-day-num"),
+    btnCancelNew: document.getElementById("btn-cancel-new"),
+    btnConfirmNew: document.getElementById("btn-confirm-new"),
+    btnSettings: document.getElementById("btn-settings"),
+    modalSettings: document.getElementById("modal-settings"),
+    btnCloseSettings: document.getElementById("btn-close-settings"),
+    settingVolume: document.getElementById("setting-volume"),
+    settingVolumeLabel: document.getElementById("setting-volume-label"),
+    btnSettingMute: document.getElementById("btn-setting-mute"),
+    btnToggleFullscreen: document.getElementById("btn-toggle-fullscreen"),
+    btnOpenHowTo: document.getElementById("btn-open-howto"),
     modalHowTo: document.getElementById("modal-howto"),
     btnCloseHowTo: document.getElementById("btn-close-howto"),
     btnHowToPlayNow: document.getElementById("btn-howto-play-now"),
-    btnHomeAudio: document.getElementById("btn-home-audio"),
-    iconHomeAudio: document.getElementById("icon-home-audio"),
     btnBackHome: document.getElementById("btn-back-home"),
 
     modalShop: document.getElementById("modal-shop"),
@@ -158,7 +167,6 @@
     modalPause: document.getElementById("modal-pause"),
     btnPause: document.getElementById("btn-pause"),
     btnResume: document.getElementById("btn-resume"),
-    btnResetSave: document.getElementById("btn-reset-save"),
     btnAudio: document.getElementById("btn-audio"),
     iconAudioImg: document.getElementById("icon-audio-img")
   };
@@ -353,6 +361,7 @@
     if (!c) {
       el.orderArea.style.opacity = "0";
       el.orderArea.style.pointerEvents = "none";
+      el.customerWrapper.classList.remove("customer-enter", "customer-happy", "customer-shake");
       el.customerWrapper.style.opacity = "0";
       el.btnPetCat.classList.add("hidden");
       el.waitingBanner.classList.toggle("hidden", !state.running || state.dayEnded);
@@ -847,9 +856,8 @@
 
     if (!state.running || state.paused || state.dayEnded) return;
 
-    // Advance clock smoothly (~7.5 game mins/sec -> calm 10-minute ticks every ~1.35s)
     if (!state.freezeTime) {
-      state.clockMinutes += dt * 7.5;
+      state.clockMinutes += dt * 5.0;
     }
     renderHud();
 
@@ -996,27 +1004,81 @@
     if (el.modalShop.classList.contains("hidden")) state.paused = false;
   });
 
-  el.btnResetSave.addEventListener("click", () => {
-    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
-    el.modalPause.classList.add("hidden");
-    startDay(true);
-  });
-
   function syncAudioUI(muted) {
     el.iconAudioImg.classList.toggle("audio-muted-img", muted);
-    el.iconHomeAudio.classList.toggle("audio-muted-img", muted);
     el.btnAudio.title = muted ? "Audio Dimatikan (Klik untuk Nyalakan)" : "Suara & Musik Aktif";
+    if (el.settingVolume && el.settingVolumeLabel) {
+      const pct = muted ? 0 : Math.round(AudioEngine.volume * 100);
+      el.settingVolume.value = String(pct);
+      el.settingVolumeLabel.textContent = `${pct}%`;
+    }
+    if (el.btnSettingMute) {
+      el.btnSettingMute.textContent = muted ? "Nyalakan" : "Senyapkan";
+      el.btnSettingMute.classList.toggle("bg-[#c94c38]", muted);
+      el.btnSettingMute.classList.toggle("hover:bg-[#d85a46]", muted);
+      el.btnSettingMute.classList.toggle("bg-[#7b4b2a]", !muted);
+      el.btnSettingMute.classList.toggle("hover:bg-[#8d5833]", !muted);
+    }
   }
 
   el.btnAudio.addEventListener("click", () => {
     syncAudioUI(AudioEngine.toggle());
   });
 
-  el.btnHomeAudio.addEventListener("click", () => {
-    syncAudioUI(AudioEngine.toggle());
+  function syncFullscreenUI() {
+    if (!el.btnToggleFullscreen) return;
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    el.btnToggleFullscreen.textContent = isFs ? "Nonaktifkan" : "Aktifkan";
+    el.btnToggleFullscreen.classList.toggle("bg-[#3c8c5c]", isFs);
+    el.btnToggleFullscreen.classList.toggle("text-white", isFs);
+    el.btnToggleFullscreen.classList.toggle("border-[#1e4d31]", isFs);
+    el.btnToggleFullscreen.classList.toggle("bg-[#e59f24]", !isFs);
+    el.btnToggleFullscreen.classList.toggle("text-[#3a200c]", !isFs);
+    el.btnToggleFullscreen.classList.toggle("border-[#6b3c0b]", !isFs);
+  }
+
+  el.btnSettings.addEventListener("click", () => {
+    AudioEngine.sfxPick();
+    syncAudioUI(AudioEngine.muted);
+    syncFullscreenUI();
+    el.modalSettings.classList.remove("hidden");
   });
 
-  el.btnHowToPlay.addEventListener("click", () => {
+  el.btnCloseSettings.addEventListener("click", () => {
+    AudioEngine.sfxPick();
+    el.modalSettings.classList.add("hidden");
+  });
+
+  el.settingVolume.addEventListener("input", () => {
+    const val = Number(el.settingVolume.value) / 100;
+    AudioEngine.setVolume(val);
+    syncAudioUI(AudioEngine.muted);
+  });
+
+  el.btnSettingMute.addEventListener("click", () => {
+    const muted = AudioEngine.toggle();
+    if (!muted) AudioEngine.sfxPick();
+    syncAudioUI(muted);
+  });
+
+  el.btnToggleFullscreen.addEventListener("click", () => {
+    AudioEngine.sfxPick();
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (!isFs) {
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (req) req.call(document.documentElement).catch(() => {});
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document).catch(() => {});
+    }
+  });
+
+  document.addEventListener("fullscreenchange", syncFullscreenUI);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenUI);
+
+  el.btnOpenHowTo.addEventListener("click", () => {
+    AudioEngine.sfxPick();
+    el.modalSettings.classList.add("hidden");
     el.modalHowTo.classList.remove("hidden");
   });
 
