@@ -1144,17 +1144,6 @@
   const gameFrame = document.getElementById("game-frame");
   function resizeGameFrame() {
     if (!gameFrame) return;
-    const isMobile = window.innerWidth <= 960;
-    if (isMobile) {
-      const scale = window.innerHeight / 720;
-      const frameW = Math.ceil(window.innerWidth / scale);
-      gameFrame.style.width = `${frameW}px`;
-      gameFrame.style.height = "720px";
-      gameFrame.style.borderRadius = "0";
-      gameFrame.style.borderWidth = "0";
-      gameFrame.style.transform = `scale(${scale})`;
-      return;
-    }
     gameFrame.style.width = "";
     gameFrame.style.height = "";
     gameFrame.style.borderRadius = "";
