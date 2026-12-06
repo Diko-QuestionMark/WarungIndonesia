@@ -1144,12 +1144,15 @@
   const gameFrame = document.getElementById("game-frame");
   function resizeGameFrame() {
     if (!gameFrame) return;
-    if (window.innerWidth <= 960) {
-      gameFrame.style.width = "100vw";
-      gameFrame.style.height = "100dvh";
+    const isMobile = window.innerWidth <= 960;
+    if (isMobile) {
+      const scale = window.innerHeight / 720;
+      const frameW = Math.ceil(window.innerWidth / scale);
+      gameFrame.style.width = `${frameW}px`;
+      gameFrame.style.height = "720px";
       gameFrame.style.borderRadius = "0";
       gameFrame.style.borderWidth = "0";
-      gameFrame.style.transform = "none";
+      gameFrame.style.transform = `scale(${scale})`;
       return;
     }
     gameFrame.style.width = "";
