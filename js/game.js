@@ -161,7 +161,9 @@
     dbgAddMoney: document.getElementById("dbg-add-money"),
     dbgFillStock: document.getElementById("dbg-fill-stock"),
     dbgUnlockAll: document.getElementById("dbg-unlock-all"),
-    dbgTriggerEnding: document.getElementById("dbg-trigger-ending"),
+    dbgEndingLegend: document.getElementById("dbg-ending-legend"),
+    dbgEndingTrusted: document.getElementById("dbg-ending-trusted"),
+    dbgEndingCozy: document.getElementById("dbg-ending-cozy"),
     lampOverlay: document.getElementById("lamp-overlay"),
     stageUpgrades: document.getElementById("stage-upgrades"),
     toastBox: document.getElementById("toast-box"),
@@ -233,6 +235,21 @@
     btnNextDay: document.getElementById("btn-next-day"),
 
     modalEnding: document.getElementById("modal-ending"),
+    endingCg: document.getElementById("ending-cg"),
+    endingCgDim: document.getElementById("ending-cg-dim"),
+    endingCutscene: document.getElementById("ending-cutscene"),
+    endingCutsceneBadge: document.getElementById("ending-cutscene-badge"),
+    endingCutsceneTitle: document.getElementById("ending-cutscene-title"),
+    btnEndingSkip: document.getElementById("btn-ending-skip"),
+    endingDialogueBox: document.getElementById("ending-dialogue-box"),
+    endingSpeakerAvatar: document.getElementById("ending-speaker-avatar"),
+    endingSpeakerName: document.getElementById("ending-speaker-name"),
+    endingSpeakerRole: document.getElementById("ending-speaker-role"),
+    endingDialogueStep: document.getElementById("ending-dialogue-step"),
+    endingDialogueText: document.getElementById("ending-dialogue-text"),
+    endingDialogueHint: document.getElementById("ending-dialogue-hint"),
+    endingShowcase: document.getElementById("ending-showcase"),
+    endingSummary: document.getElementById("ending-summary"),
     endingBadge: document.getElementById("ending-badge"),
     endingTitle: document.getElementById("ending-title"),
     endingStory: document.getElementById("ending-story"),
@@ -240,6 +257,7 @@
     endingRevenue: document.getElementById("ending-revenue"),
     endingStars: document.getElementById("ending-stars"),
     endingRank: document.getElementById("ending-rank"),
+    btnEndingReplay: document.getElementById("btn-ending-replay"),
     btnEndingHome: document.getElementById("btn-ending-home"),
     btnEndingEndless: document.getElementById("btn-ending-endless"),
 
@@ -428,10 +446,10 @@
     }
 
     el.trayTotalPrice.textContent = formatRp(total);
-    el.btnServe.disabled = !state.currentCustomer || state.tray.length === 0;
+    el.btnServe.disabled = !state.currentCustomer || state.currentCustomer.served || state.tray.length === 0;
 
     // Highlight Serve button when tray matches current customer order
-    if (state.currentCustomer && isTrayMatchingOrder()) {
+    if (state.currentCustomer && !state.currentCustomer.served && isTrayMatchingOrder()) {
       el.btnServe.classList.add("ring-2", "ring-[#ffe57f]", "scale-[1.03]");
     } else {
       el.btnServe.classList.remove("ring-2", "ring-[#ffe57f]", "scale-[1.03]");
@@ -672,7 +690,8 @@
       order,
       dialog,
       patienceMax: pMax,
-      patienceLeft: pMax
+      patienceLeft: pMax,
+      served: false
     };
   }
 
@@ -728,7 +747,7 @@
 
   function addToTray(prodId) {
     if (!state.running || state.paused || state.dayEnded) return;
-    if (!state.currentCustomer) {
+    if (!state.currentCustomer || state.currentCustomer.served) {
       showToast("Tunggu pelanggan datang dulu ya~", "warm");
       return;
     }
@@ -785,7 +804,7 @@
 
   function serveCustomer() {
     const c = state.currentCustomer;
-    if (!c || !state.running || state.paused) return;
+    if (!c || c.served || !state.running || state.paused) return;
 
     if (!isTrayMatchingOrder()) {
       AudioEngine.sfxWrong();
@@ -797,6 +816,8 @@
         : '"Eh, kayaknya pesananku kurang pas deh, cek lagi ya!"';
       return;
     }
+
+    c.served = true;
 
     // Calculate Earnings + Fast Tip + Upgrades
     let baseTotal = 0;
@@ -859,7 +880,7 @@
 
   function petCat() {
     const c = state.currentCustomer;
-    if (!c || !c.template.isCat || state.pettedCurrentCat) return;
+    if (!c || c.served || !c.template.isCat || state.pettedCurrentCat) return;
     state.pettedCurrentCat = true;
     c.patienceLeft = c.patienceMax;
     const bonus = [1000, 1500, 2500, 4000][getUpgradeLevel("catbowl")];
@@ -1120,22 +1141,124 @@
     }
   }
 
-  function showEndingModal() {
+  const endingState = {
+    key: "cozy",
+    step: 0,
+    phase: "cutscene" // "cutscene" | "showcase" | "summary"
+  };
+
+  function resolveEndingKey() {
+    const daysDone = Math.max(1, state.weekStats.daysCompleted);
+    const avgStars = state.weekStats.starSum / daysDone;
+    const totalLv = Object.keys(state.upgrades).reduce((s, k) => s + getUpgradeLevel(k), 0);
+    if (totalLv >= 10 && avgStars >= 4) return "legend";
+    if (totalLv >= 5 && avgStars >= 3) return "trusted";
+    return "cozy";
+  }
+
+  function renderEndingDialogue() {
+    const ending = ENDINGS[endingState.key] || ENDINGS.cozy;
+    const lines = ending.dialogues || [];
+    const line = lines[endingState.step];
+    if (!line) {
+      showEndingSummary();
+      return;
+    }
+
+    el.endingSpeakerName.textContent = line.speaker;
+    el.endingSpeakerRole.textContent = line.role || "";
+    el.endingDialogueStep.textContent = `${endingState.step + 1} / ${lines.length}`;
+    el.endingDialogueText.textContent = `"${line.text}"`;
+    el.endingDialogueHint.textContent = endingState.step >= lines.length - 1
+      ? "Klik atau tekan Spasi untuk nikmati ilustrasi ▸"
+      : "Klik atau tekan Spasi untuk lanjut ▸";
+
+    const avatarSrc = ASSETS.chars && ASSETS.chars[line.charId];
+    if (avatarSrc) {
+      el.endingSpeakerAvatar.src = avatarSrc;
+      el.endingSpeakerAvatar.alt = line.speaker;
+    }
+
+    el.endingDialogueBox.classList.remove("ending-dialogue-enter");
+    void el.endingDialogueBox.offsetWidth;
+    el.endingDialogueBox.classList.add("ending-dialogue-enter");
+
+    if (line.charId === "kucing") {
+      AudioEngine.sfxMeow();
+    }
+  }
+
+  function startEndingCutscene() {
+    const ending = ENDINGS[endingState.key] || ENDINGS.cozy;
+    endingState.step = 0;
+    endingState.phase = "cutscene";
+
+    if (el.endingCg) {
+      el.endingCg.src = ending.cg || "";
+      el.endingCg.classList.remove("ending-cg-pan");
+      void el.endingCg.offsetWidth;
+      el.endingCg.classList.add("ending-cg-pan");
+    }
+    if (el.endingCgDim) {
+      el.endingCgDim.style.background =
+        "linear-gradient(180deg, rgba(28, 14, 5, 0) 0%, rgba(28, 14, 5, 0) 72%, rgba(28, 14, 5, 0.25) 100%)";
+      el.endingCgDim.style.backdropFilter = "none";
+    }
+    el.endingCutsceneBadge.textContent = ending.badge;
+    el.endingCutsceneTitle.textContent = ending.title;
+    if (el.endingShowcase) el.endingShowcase.classList.add("hidden");
+    el.endingSummary.classList.add("hidden");
+    el.endingCutscene.classList.remove("hidden");
+
+    renderEndingDialogue();
+  }
+
+  function showEndingShowcase() {
+    endingState.phase = "showcase";
+    el.endingCutscene.classList.add("hidden");
+    el.endingSummary.classList.add("hidden");
+    if (el.endingShowcase) el.endingShowcase.classList.remove("hidden");
+    if (el.endingCgDim) {
+      el.endingCgDim.style.background = "transparent";
+      el.endingCgDim.style.backdropFilter = "none";
+    }
+  }
+
+  function showEndingSummary() {
+    endingState.phase = "summary";
+    el.endingCutscene.classList.add("hidden");
+    if (el.endingShowcase) el.endingShowcase.classList.add("hidden");
+    el.endingSummary.classList.remove("hidden");
+    if (el.endingCgDim) {
+      el.endingCgDim.style.background = "rgba(28, 14, 5, 0.28)";
+      el.endingCgDim.style.backdropFilter = "blur(2px)";
+    }
+  }
+
+  function advanceEndingDialogue() {
+    if (endingState.phase !== "cutscene") return;
+    const ending = ENDINGS[endingState.key] || ENDINGS.cozy;
+    const lines = ending.dialogues || [];
+    AudioEngine.sfxPick();
+    if (endingState.step < lines.length - 1) {
+      endingState.step++;
+      renderEndingDialogue();
+    } else {
+      showEndingShowcase();
+    }
+  }
+
+  function showEndingModal(forcedKey = null) {
     if (!el.modalEnding) {
       el.modalRecap.classList.remove("hidden");
       return;
     }
     const daysDone = Math.max(1, state.weekStats.daysCompleted);
-    const avgStars = state.weekStats.starSum / daysDone;
-    const totalLv = Object.keys(state.upgrades).reduce((s, k) => s + getUpgradeLevel(k), 0);
+    const avgStars = state.weekStats.daysCompleted > 0 ? state.weekStats.starSum / daysDone : 5.0;
+    const key = forcedKey && ENDINGS[forcedKey] ? forcedKey : resolveEndingKey();
+    const ending = ENDINGS[key] || ENDINGS.cozy;
 
-    let ending = ENDINGS.cozy;
-    if (totalLv >= 10 && avgStars >= 4) {
-      ending = ENDINGS.legend;
-    } else if (totalLv >= 5 && avgStars >= 3) {
-      ending = ENDINGS.trusted;
-    }
-
+    endingState.key = key;
     el.endingBadge.textContent = ending.badge;
     el.endingTitle.textContent = ending.title;
     el.endingStory.textContent = ending.story;
@@ -1143,7 +1266,9 @@
     el.endingRevenue.textContent = formatRp(state.weekStats.totalRevenue);
     el.endingStars.textContent = `${avgStars.toFixed(1)} ★`;
     el.endingRank.textContent = getWarungRank();
+
     el.modalEnding.classList.remove("hidden");
+    startEndingCutscene();
     AudioEngine.sfxUpgrade();
   }
 
@@ -1200,7 +1325,7 @@
       }
     }
 
-    if (!state.currentCustomer) return;
+    if (!state.currentCustomer || state.currentCustomer.served) return;
 
     // Drain active customer patience (paused when clock is frozen in debug)
     if (!state.freezeTime) {
@@ -1510,10 +1635,35 @@
     showToast("Debug: Semua upgrade aktif!", "good");
   });
 
-  el.dbgTriggerEnding?.addEventListener("click", () => {
+  function debugTriggerEnding(key) {
     el.panelDebug.classList.add("hidden");
     state.paused = true;
-    showEndingModal();
+    showEndingModal(key);
+  }
+
+  el.dbgEndingLegend?.addEventListener("click", () => debugTriggerEnding("legend"));
+  el.dbgEndingTrusted?.addEventListener("click", () => debugTriggerEnding("trusted"));
+  el.dbgEndingCozy?.addEventListener("click", () => debugTriggerEnding("cozy"));
+
+  el.endingCutscene?.addEventListener("click", (e) => {
+    if (e.target.closest("#btn-ending-skip")) return;
+    advanceEndingDialogue();
+  });
+
+  el.endingShowcase?.addEventListener("click", () => {
+    AudioEngine.sfxPick();
+    showEndingSummary();
+  });
+
+  el.btnEndingSkip?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    AudioEngine.sfxPick();
+    showEndingSummary();
+  });
+
+  el.btnEndingReplay?.addEventListener("click", () => {
+    AudioEngine.sfxPick();
+    startEndingCutscene();
   });
 
   el.btnEndingHome?.addEventListener("click", () => {
@@ -1533,6 +1683,24 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    if (el.modalEnding && !el.modalEnding.classList.contains("hidden")) {
+      if (endingState.phase === "cutscene") {
+        if (e.code === "Space" || e.key === "Enter") {
+          e.preventDefault();
+          advanceEndingDialogue();
+        } else if (e.key === "Escape") {
+          AudioEngine.sfxPick();
+          showEndingSummary();
+        }
+      } else if (endingState.phase === "showcase") {
+        if (e.code === "Space" || e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          AudioEngine.sfxPick();
+          showEndingSummary();
+        }
+      }
+      return;
+    }
     if (!el.modalShop.classList.contains("hidden")) {
       if (e.key === "Escape") closeShop();
       return;

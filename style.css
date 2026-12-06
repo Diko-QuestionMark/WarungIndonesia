@@ -437,11 +437,11 @@ body {
     margin-bottom: 0.25rem;
   }
 
-  [id^="modal-"]:not(#modal-start) {
+  [id^="modal-"]:not(#modal-start):not(#modal-ending) {
     padding: 0.5rem !important;
   }
 
-  [id^="modal-"]:not(#modal-start) > div {
+  [id^="modal-"]:not(#modal-start):not(#modal-ending) > div {
     zoom: 1.35;
     max-height: 98% !important;
     overflow-y: auto;
@@ -461,4 +461,33 @@ body {
     zoom: 1.15;
     padding-left: max(3rem, calc(1.5rem + env(safe-area-inset-left, 0px))) !important;
   }
+}
+
+/* Ending CG & Cutscene Animations */
+@keyframes endingCgPan {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes endingDialogueIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ending-cg-pan {
+  animation: endingCgPan 14s ease-out forwards;
+}
+
+.ending-dialogue-enter {
+  animation: endingDialogueIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

@@ -7,6 +7,9 @@
     bgNight: "assets/bg/bg_night.png",
     fgCounterDay: "assets/bg/fg_counter_day.png",
     fgCounterNight: "assets/bg/fg_counter_night.png",
+    endingLegend: "assets/bg/ending_legend.png",
+    endingTrusted: "assets/bg/ending_trusted.png",
+    endingCozy: "assets/bg/ending_cozy.png",
     chars: {
       pakrt: "assets/chars/pakrt.png",
       kost: "assets/chars/kost.png",
@@ -282,15 +285,15 @@
     },
     {
       id: "prep",
-      title: "Sabtu Persiapan Syukuran",
-      desc: "Warga borong bahan dapur buat acara besok, antrean agak rapat!",
+      title: "Sabtu Persiapan Festival",
+      desc: "Warga borong bahan dapur buat Festival Tahunan Komplek besok, antrean agak rapat!",
       favItems: ["telur", "mie", "kerupuk"],
       tipBonus: 400,
       speedMult: 0.85
     },
     {
       id: "festival",
-      title: "Minggu Syukuran Komplek!",
+      title: "Minggu Festival Tahunan Komplek!",
       desc: "Hari puncak! Warung super ramai & penuh tip hangat.",
       favItems: ["teh", "kopi", "mie", "kerupuk"],
       tipBonus: 700,
@@ -302,16 +305,127 @@
     legend: {
       badge: "Best Ending",
       title: "Warung Legenda Komplek",
-      story: "Ibu pulang kampung dan kaget melihat Warung Pojok makin rapi, lengkap, dan ramai! Pak Budi bahkan menobatkan warungmu sebagai Warung Terfavorit RT, dan Oyen resmi jadi mandor kehormatan di depan meja kasir."
+      cg: ASSETS.endingLegend,
+      story: "Festival Tahunan Komplek berakhir meriah dan Warung Pojok resmi jadi primadona warga! Pak Budi menobatkan warungmu sebagai Warung Terfavorit RT, dan Oyen jadi mandor kehormatan di depan meja kasir.",
+      dialogues: [
+        {
+          speaker: "Pak Budi",
+          role: "Pak RT",
+          charId: "pakrt",
+          text: "Luar biasa! Festival Tahunan Komplek tahun ini jadi yang paling meriah sepanjang sejarah, dan semua warga sepakat—Warung Pojok resmi jadi primadona kita!"
+        },
+        {
+          speaker: "Bu Sari",
+          role: "Ibu Komplek",
+          charId: "ibu",
+          text: "Bener banget, Pak! Dari Senin sampai Minggu, setiap butuh bahan dapur atau minuman dingin, warung ini nggak pernah ngecewain. Rapi, lengkap, pelayanannya juga ramah banget."
+        },
+        {
+          speaker: "Mbak Rina",
+          role: "Anak Kost",
+          charId: "kost",
+          text: "Jujur ya Kak, warung ini udah kayak penyelamat hidup anak kost sekomplek. Kalau besok libur, aku bingung deh mau cari mi goreng sama kopi malam-malam di mana!"
+        },
+        {
+          speaker: "Bang Dimas",
+          role: "Abang Ojol",
+          charId: "ojol",
+          text: "Haha, sama Mbak! Tiap habis narik kepanasan, mampir sini langsung adem lagi. Pokoknya buat abang-abang ojol, Warung Pojok ini markas resmi nomor satu!"
+        },
+        {
+          speaker: "Raka",
+          role: "Anak SD",
+          charId: "bocil",
+          text: "Yeay!! Aku sama teman-teman satu kelas juga udah janji bakal jajan di sini tiap pulang sekolah, Kak! Jajanannya paling lengkap soalnya!"
+        },
+        {
+          speaker: "Pak Budi",
+          role: "Pak RT",
+          charId: "pakrt",
+          text: "Nah, mumpung semua lagi kumpul dan lampu festival lagi bagus-bagusnya... ayo kita foto bareng di depan Warung Pojok buat kenang-kenangan! Satu... dua... tiga!"
+        },
+        {
+          speaker: "Oyen",
+          role: "Kucing Komplek",
+          charId: "kucing",
+          text: "Prrr~ Meong! ❤️"
+        }
+      ]
     },
     trusted: {
       badge: "Good Ending",
       title: "Warung Andalan Tetangga",
-      story: "Acara Syukuran Komplek hari Minggu berjalan meriah! Ibu bangga banget kamu berhasil menjaga warung seminggu penuh dengan pelayanan ramah dan stok yang selalu siap."
+      cg: ASSETS.endingTrusted,
+      story: "Festival Komplek sukses besar! Berkat pelayanan ramah dan stok yang selalu siap seminggu penuh, Warung Pojok kini resmi jadi langganan tetap tetangga komplek.",
+      dialogues: [
+        {
+          speaker: "Bu Sari",
+          role: "Ibu Komplek",
+          charId: "ibu",
+          text: "Alhamdulillah, Festival Komplek malam ini sukses besar! Makasih banyak ya, warungmu benar-benar jadi andalan warga selama seminggu ini."
+        },
+        {
+          speaker: "Mbak Rina",
+          role: "Anak Kost",
+          charId: "kost",
+          text: "Besok tetap buka seperti biasa kan, Kak? Soalnya aku sama teman-teman kost udah terlanjur jadi langganan tetap di sini!"
+        },
+        {
+          speaker: "Raka",
+          role: "Anak SD",
+          charId: "bocil",
+          text: "Iya Kak, jangan tutup lama-lama ya! Nanti aku nggak bisa beli chiki sama teh botol dingin lagi!"
+        },
+        {
+          speaker: "Bang Dimas",
+          role: "Abang Ojol",
+          charId: "ojol",
+          text: "Santai aja, bos kita ini jago kok jaga warung. Mantap bos, lancar dan laris terus Warung Pojok! Ambil napas dulu malam ini sambil ngopi bareng."
+        },
+        {
+          speaker: "Oyen",
+          role: "Kucing Komplek",
+          charId: "kucing",
+          text: "Meeong~ Prrr... ✨"
+        }
+      ]
     },
     cozy: {
       badge: "Cozy Ending",
       title: "Warung Santai yang Hangat",
-      story: "Seminggu menjaga Warung Pojok akhirnya selesai! Meski warung masih sederhana dan sempat kewalahan saat ramai, semua tetangga tetap betah mampir karena suasana warungmu yang hangat dan akrab."
+      cg: ASSETS.endingCozy,
+      story: "Seminggu menjaga Warung Pojok akhirnya selesai! Meski masih sederhana dan sempat kewalahan saat ramai, suasana hangat warungmu selalu bikin tetangga betah mampir.",
+      dialogues: [
+        {
+          speaker: "Pak Budi",
+          role: "Pak RT",
+          charId: "pakrt",
+          text: "Capek ya habis seminggu penuh jaga warung sendirian? Nggak apa-apa warungnya masih sederhana—yang penting warga selalu senang mampir ke sini."
+        },
+        {
+          speaker: "Bu Sari",
+          role: "Ibu Komplek",
+          charId: "ibu",
+          text: "Iya, jangan terlalu keras sama diri sendiri ya. Namanya juga baru mulai, pelan-pelan aja. Yang penting kamu udah berusaha sebaik mungkin."
+        },
+        {
+          speaker: "Bang Dimas",
+          role: "Abang Ojol",
+          charId: "ojol",
+          text: "Betul tuh, bos! Yang dicari tetangga komplek bukan cuma rak penuh, tapi suasana ramahnya. Di sini tuh rasanya adem dan bikin betah. Istirahat dulu malam ini, bos!"
+        },
+        {
+          speaker: "Pak Budi",
+          role: "Pak RT",
+          charId: "pakrt",
+          text: "Besok kalau sudah segar lagi, kita mulai pelan-pelan dari awal bareng warga. Selamat istirahat, ya."
+        },
+        {
+          speaker: "Oyen",
+          role: "Kucing Komplek",
+          charId: "kucing",
+          text: "Meong~ Prrr..."
+        }
+      ]
     }
   };

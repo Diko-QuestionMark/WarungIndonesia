@@ -539,50 +539,129 @@
           <button id="dbg-fill-stock" type="button" class="bg-[#e3f5e8] hover:bg-[#d2edd9] border border-[#3c8c5c] rounded-lg py-1.5 font-extrabold text-[#1e5c35]">📦 Isi Stok</button>
         </div>
         <button id="dbg-unlock-all" type="button" class="mt-1.5 w-full bg-[#fcecc8] hover:bg-[#f7dfab] border border-[#c48b28] rounded-lg py-1.5 font-extrabold text-[#5c3608]">✨ Buka Semua Upgrade</button>
-        <button id="dbg-trigger-ending" type="button" class="mt-1.5 w-full bg-[#e8dff8] hover:bg-[#dcd0f2] border border-[#7c5cb8] rounded-lg py-1.5 font-extrabold text-[#3c246b]">🏆 Tes Layar Ending</button>
+        <div class="mt-2 pt-2 border-t border-[#dec194]">
+          <div class="text-[10px] font-black uppercase tracking-wider text-[#7b4b2a] mb-1">Tes Layar Ending</div>
+          <div class="grid grid-cols-3 gap-1">
+            <button id="dbg-ending-legend" type="button" class="bg-[#fcecc8] hover:bg-[#f7dfab] border border-[#c48b28] rounded-lg py-1.5 font-extrabold text-[#5c3608]">🏆 Best</button>
+            <button id="dbg-ending-trusted" type="button" class="bg-[#e3f5e8] hover:bg-[#d2edd9] border border-[#3c8c5c] rounded-lg py-1.5 font-extrabold text-[#1e5c35]">🌟 Good</button>
+            <button id="dbg-ending-cozy" type="button" class="bg-[#e8dff8] hover:bg-[#dcd0f2] border border-[#7c5cb8] rounded-lg py-1.5 font-extrabold text-[#3c246b]">☕ Cozy</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- 7-DAY ENDING MODAL -->
-  <div id="modal-ending" class="hidden absolute inset-0 z-[75] flex items-center justify-center p-4 bg-[#1c0e05]/80 backdrop-blur-sm">
-    <div class="cream-card rounded-3xl max-w-lg w-full overflow-hidden text-center shadow-2xl">
-      <div class="wood-panel px-5 py-3.5 flex items-center justify-center gap-2 text-[#fff8ec]">
-        <img data-asset="ui.star" alt="" class="w-6 h-6 ui-icon" />
-        <span id="ending-badge" class="text-xs font-black uppercase tracking-widest bg-[#e59f24] text-[#3a200c] px-3 py-0.5 rounded-full">Best Ending</span>
-        <img data-asset="ui.star" alt="" class="w-6 h-6 ui-icon" />
-      </div>
+  <!-- 7-DAY ENDING CUTSCENE & SUMMARY MODAL -->
+  <div id="modal-ending" class="hidden absolute inset-0 z-[75] overflow-hidden bg-[#1c0e05]">
+    <!-- Full-Bleed Ending CG -->
+    <img id="ending-cg"
+         src=""
+         alt="Ilustrasi Ending Warung Pojok"
+         class="absolute inset-0 w-full h-full object-cover object-center ending-cg-pan pointer-events-none" />
 
-      <div class="p-5 sm:p-6">
-        <h2 id="ending-title" class="text-2xl sm:text-3xl font-black text-[#4a2610] leading-tight">Warung Legenda Komplek</h2>
-        <p id="ending-story" class="text-xs sm:text-sm font-bold text-[#6e4122] leading-relaxed mt-2 mb-4"></p>
+    <!-- Dynamic Gradient / Dim Overlay -->
+    <div id="ending-cg-dim" class="absolute inset-0 transition-all duration-500 pointer-events-none"
+         style="background: linear-gradient(180deg, rgba(28, 14, 5, 0) 0%, rgba(28, 14, 5, 0) 72%, rgba(28, 14, 5, 0.25) 100%);"></div>
 
-        <div class="bg-[#fff9ee] border-2 border-[#dfc397] rounded-2xl p-3.5 space-y-2 text-xs sm:text-sm font-bold text-[#4a2b16] mb-5">
-          <div class="flex justify-between">
-            <span>Total Pelanggan (7 Hari)</span>
-            <span id="ending-served" class="font-black text-[#2d6b43]">0 orang</span>
-          </div>
-          <div class="flex justify-between">
-            <span>Total Omzet Seminggu</span>
-            <span id="ending-revenue" class="font-black text-[#2d6b43]">Rp 0</span>
-          </div>
-          <div class="flex justify-between">
-            <span>Rata-rata Kepuasan</span>
-            <span id="ending-stars" class="font-black text-[#b56c0d]">5.0 ★</span>
-          </div>
-          <div class="border-t border-dashed border-[#c9a87a] pt-2 flex justify-between">
-            <span>Status Akhir Warung</span>
-            <span id="ending-rank" class="font-black text-[#4a2610]">Warung Pemula</span>
+    <!-- PHASE 1: VISUAL NOVEL CUTSCENE -->
+    <div id="ending-cutscene" class="relative z-10 h-full w-full flex flex-col justify-between p-6 cursor-pointer">
+      <!-- Top Ending Pill & Skip -->
+      <div class="flex items-start justify-between gap-3">
+        <div class="wood-panel rounded-2xl px-4 py-2 flex items-center gap-2.5 text-[#fff8ec] shadow-xl">
+          <img data-asset="ui.star" alt="" class="w-5 h-5 ui-icon" />
+          <div class="leading-tight">
+            <div id="ending-cutscene-badge" class="text-[10px] font-black uppercase tracking-widest text-[#ffd88a]">Best Ending</div>
+            <div id="ending-cutscene-title" class="text-sm sm:text-base font-black">Warung Legenda Komplek</div>
           </div>
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <button id="btn-ending-home" type="button" class="sm:flex-1 bg-[#fff6e5] hover:bg-[#f7e7cb] text-[#4a2610] font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#7b4b2a] transition">
-            Kembali ke Beranda
-          </button>
-          <button id="btn-ending-endless" type="button" class="sm:flex-1 bg-[#3c8c5c] hover:bg-[#46a16a] text-white font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#1e4d31] shadow transition">
-            Lanjut Endless (Hari 8+)
-          </button>
+        <button id="btn-ending-skip" type="button" class="bg-[#3a200e]/85 hover:bg-[#522e15] text-[#fff3dc] font-extrabold text-xs px-3.5 py-2 rounded-xl border border-[#d9a773]/50 backdrop-blur-sm shadow transition">
+          Lewati ⏭
+        </button>
+      </div>
+
+      <!-- Bottom Dialogue Box -->
+      <div id="ending-dialogue-box" class="w-full max-w-3xl mx-auto mb-2">
+        <div class="cream-card rounded-3xl p-4 sm:p-5 flex items-center gap-4 shadow-2xl border-[3px] border-[#6e4122]">
+          <!-- Speaker Portrait -->
+          <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl bg-[#f2dfc0] border-2 border-[#c9975b] overflow-hidden flex items-end justify-center p-1 shadow-inner">
+            <img id="ending-speaker-avatar" src="" alt="" class="h-full w-auto object-contain sprite-shadow" />
+          </div>
+
+          <!-- Speaker & Text -->
+          <div class="flex-1 min-w-0 text-left">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="ending-speaker-name" class="text-sm sm:text-base font-black text-[#4a2610] truncate">Pak Budi</span>
+                <span id="ending-speaker-role" class="text-[11px] font-extrabold bg-[#f1d5a5] text-[#6b3a17] px-2.5 py-0.5 rounded-full shrink-0">Pak RT</span>
+              </div>
+              <span id="ending-dialogue-step" class="text-[11px] font-black text-[#8c5832] bg-[#fff5e2] border border-[#dfc397] px-2.5 py-0.5 rounded-full shrink-0 tabular-nums">1 / 3</span>
+            </div>
+
+            <p id="ending-dialogue-text" class="text-sm sm:text-base font-bold text-[#3a2314] leading-relaxed min-h-[3.25rem]">
+              "Luar biasa! Festival Tahunan Komplek tahun ini paling meriah!"
+            </p>
+
+            <div class="mt-2 flex justify-end">
+              <span id="ending-dialogue-hint" class="text-[11px] font-black text-[#8c5832] animate-pulse">
+                Klik atau tekan Spasi untuk lanjut ▸
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 2: FULL CG SHOWCASE (CLEAN VIEW) -->
+    <div id="ending-showcase" class="hidden absolute inset-0 z-15 flex items-end justify-center pb-5 cursor-pointer">
+      <span class="bg-[#1c0e05]/45 text-[#fff6e5]/85 text-[11px] font-bold px-3.5 py-1 rounded-full backdrop-blur-[2px] tracking-wide transition-opacity duration-500">
+        Klik atau tekan Spasi untuk lanjut ▸
+      </span>
+    </div>
+
+    <!-- PHASE 3: 7-DAY SUMMARY CARD -->
+    <div id="ending-summary" class="hidden absolute inset-0 z-20 flex items-center justify-center p-4">
+      <div class="cream-card rounded-3xl max-w-lg w-full overflow-hidden text-center shadow-2xl">
+        <div class="wood-panel px-5 py-3.5 flex items-center justify-center gap-2 text-[#fff8ec]">
+          <img data-asset="ui.star" alt="" class="w-6 h-6 ui-icon" />
+          <span id="ending-badge" class="text-xs font-black uppercase tracking-widest bg-[#e59f24] text-[#3a200c] px-3 py-0.5 rounded-full">Best Ending</span>
+          <img data-asset="ui.star" alt="" class="w-6 h-6 ui-icon" />
+        </div>
+
+        <div class="p-5 sm:p-6">
+          <h2 id="ending-title" class="text-2xl sm:text-3xl font-black text-[#4a2610] leading-tight">Warung Legenda Komplek</h2>
+          <p id="ending-story" class="text-xs sm:text-sm font-bold text-[#6e4122] leading-relaxed mt-2 mb-4"></p>
+
+          <div class="bg-[#fff9ee] border-2 border-[#dfc397] rounded-2xl p-3.5 space-y-2 text-xs sm:text-sm font-bold text-[#4a2b16] mb-4">
+            <div class="flex justify-between">
+              <span>Total Pelanggan (7 Hari)</span>
+              <span id="ending-served" class="font-black text-[#2d6b43]">0 orang</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Total Omzet Seminggu</span>
+              <span id="ending-revenue" class="font-black text-[#2d6b43]">Rp 0</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Rata-rata Kepuasan</span>
+              <span id="ending-stars" class="font-black text-[#b56c0d]">5.0 ★</span>
+            </div>
+            <div class="border-t border-dashed border-[#c9a87a] pt-2 flex justify-between">
+              <span>Status Akhir Warung</span>
+              <span id="ending-rank" class="font-black text-[#4a2610]">Warung Pemula</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button id="btn-ending-replay" type="button" class="bg-[#f3e1c1] hover:bg-[#ead2a7] text-[#4a2610] font-black text-xs sm:text-sm py-2.5 px-3.5 rounded-xl border-2 border-[#b58752] transition">
+              Tonton Ulang
+            </button>
+            <button id="btn-ending-home" type="button" class="sm:flex-1 bg-[#fff6e5] hover:bg-[#f7e7cb] text-[#4a2610] font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#7b4b2a] transition">
+              Beranda
+            </button>
+            <button id="btn-ending-endless" type="button" class="sm:flex-1 bg-[#3c8c5c] hover:bg-[#46a16a] text-white font-black text-xs sm:text-sm py-2.5 px-4 rounded-xl border-2 border-[#1e4d31] shadow transition">
+              Endless (Hari 8+)
+            </button>
+          </div>
         </div>
       </div>
     </div>
