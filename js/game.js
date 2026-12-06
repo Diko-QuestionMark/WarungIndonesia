@@ -321,7 +321,7 @@
     let total = 0;
 
     if (state.tray.length === 0) {
-      el.traySlots.innerHTML = `<span class="text-xs text-[#e8cba0]/75 italic font-semibold">Klik barang di rak bawah untuk taruh di nampan...</span>`;
+      el.traySlots.innerHTML = "";
     } else {
       state.tray.forEach((pid, idx) => {
         const prod = PRODUCTS.find(p => p.id === pid);
@@ -1144,6 +1144,21 @@
   const gameFrame = document.getElementById("game-frame");
   function resizeGameFrame() {
     if (!gameFrame) return;
+    const isTouchLandscape =
+      window.matchMedia("(pointer: coarse)").matches &&
+      window.innerWidth > window.innerHeight;
+
+    if (isTouchLandscape) {
+      const scale = window.innerHeight / 720;
+      const frameW = Math.max(1280, Math.ceil(window.innerWidth / scale));
+      gameFrame.style.width = `${frameW}px`;
+      gameFrame.style.height = "720px";
+      gameFrame.style.borderRadius = "0";
+      gameFrame.style.borderWidth = "0";
+      gameFrame.style.transform = `scale(${scale})`;
+      return;
+    }
+
     gameFrame.style.width = "";
     gameFrame.style.height = "";
     gameFrame.style.borderRadius = "";
