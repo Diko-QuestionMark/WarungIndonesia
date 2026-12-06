@@ -224,3 +224,10 @@ html, body {
   transform: translateY(3px);
   box-shadow: 0 2px 0 rgba(42, 22, 10, 0.65);
 }
+
+/* Mobile / Touch-Friendly Adjustments */
+@media (pointer: coarse), (max-width: 960px) {
+  .kbd-hint {
+    display: none !important;
+  }
+}

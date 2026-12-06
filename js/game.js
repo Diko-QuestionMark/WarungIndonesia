@@ -1144,6 +1144,18 @@
   const gameFrame = document.getElementById("game-frame");
   function resizeGameFrame() {
     if (!gameFrame) return;
+    if (window.innerWidth <= 960) {
+      gameFrame.style.width = "100vw";
+      gameFrame.style.height = "100dvh";
+      gameFrame.style.borderRadius = "0";
+      gameFrame.style.borderWidth = "0";
+      gameFrame.style.transform = "none";
+      return;
+    }
+    gameFrame.style.width = "";
+    gameFrame.style.height = "";
+    gameFrame.style.borderRadius = "";
+    gameFrame.style.borderWidth = "";
     const pad = 12;
     const availW = Math.max(320, window.innerWidth - pad);
     const availH = Math.max(180, window.innerHeight - pad);
