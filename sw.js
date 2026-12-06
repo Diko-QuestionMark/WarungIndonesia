@@ -1,4 +1,4 @@
-const CACHE_NAME = "warung-pojok-v1";
+const CACHE_NAME = "warung-pojok-v11";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",

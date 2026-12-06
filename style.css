@@ -307,6 +307,9 @@ body {
 
 /* Anchor background crop from bottom on touch/mobile devices */
 @media (pointer: coarse) {
+  html {
+    font-size: 18px;
+  }
   #bg-warung-img,
   #bg-warung-night-img,
   #fg-counter-day-img,
@@ -432,5 +435,25 @@ body {
     transform: scale(1.12);
     transform-origin: bottom center;
     margin-bottom: 0.25rem;
+  }
+
+  [id^="modal-"]:not(#modal-start) {
+    padding: 0.5rem !important;
+  }
+
+  [id^="modal-"]:not(#modal-start) > div {
+    zoom: 1.35;
+    max-height: 98% !important;
+    overflow-y: auto;
+  }
+
+  #modal-shop {
+    padding: 0 !important;
+  }
+
+  #modal-shop > div {
+    zoom: 1.15;
+    height: 100% !important;
+    max-height: 100% !important;
   }
 }

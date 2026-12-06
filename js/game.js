@@ -979,11 +979,14 @@
   });
 
   el.btnRecapShop.addEventListener("click", () => {
-    showScene("warung");
+    el.modalRecap.classList.add("hidden");
     openShop("restock");
-    // When closing shop from recap, return to recap modal
+    // When closing shop from recap, return to recap modal in restroom
     const restoreRecap = () => {
-      if (state.dayEnded) el.modalRecap.classList.remove("hidden");
+      if (state.dayEnded) {
+        showScene("restroom");
+        el.modalRecap.classList.remove("hidden");
+      }
       el.btnCloseShop.removeEventListener("click", restoreRecap);
     };
     el.btnCloseShop.addEventListener("click", restoreRecap);
